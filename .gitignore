@@ -1,0 +1,36 @@
+**/target/
+**/node_modules/
+**/dist/
+.local/
+.idea/
+*.iml
+.env
+.env.local
+.env.*.local
+logs/
+data/
+recordings/
+keys/
+*.log
+*.key
+*.pem
+*.p12
+*.pfx
+.DS_Store
+
+## Local deployment secrets and external Spring configuration
+/config/
+/secrets/
+/.panoragate-deployment/
+*.clixml
+
+## Root environment overrides; keep the public example
+/.env.*
+!/.env.example
+
+# Locally supplied native binaries (not part of the source repository)
+**/src/main/resources/native/**/*.dll
+**/src/main/resources/native/**/*.so
+**/src/main/resources/native/**/*.so.*
+**/src/main/resources/native/**/*.exe
+**/src/main/resources/native/rdp-replay/**/panoragate-rdp-replay

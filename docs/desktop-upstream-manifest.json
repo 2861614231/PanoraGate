@@ -1,0 +1,551 @@
+{
+  "schema": 1,
+  "capturedAt": "2026-11-24T02:41:46.363Z",
+  "scope": "网页 RDPGFX/RFB 与原生录像；不包含 mstsc 代理",
+  "sourceRepository": "本地全景 smart-monitoring 工作区",
+  "head": "8823975d2505b14d5187942538072d08f46007ee",
+  "includesUncommittedWorkspace": true,
+  "notes": [
+    "摘要记录迁移时的来源文件，不将未提交文件归属为 HEAD 提交内容。",
+    "Java 包名、SPI、MySQL 状态和本地存储按 PanoraGate 适配；VNC 录像任务沿用来源 RDP 任务结构并按 VNC 协议适配。",
+    "独立录像 JVM、配额适配、统一桌面页面与对应测试由本批补齐。",
+    "Windows 与 Linux x86_64 二进制来自来源工作区；只在 Windows 执行本工程运行验收。",
+    "2026-11-24 增量迁移 RemoteFX 规范化、RDP WebSocket 分块重组和首个异常保留；RdpProperties 只采用网页分块字段，WebSocket 适配保留目标授权/关闭回调，不迁入原生代理或文件传输。",
+    "前端浏览器脚本基于 PanoraGate 组件增补；本批将原生播放夹具改成事务内建立 surface，并延长到超过一秒供真实像素回放验证。"
+  ],
+  "files": [
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-core/src/main/java/com/monitoring/fortress/ws/WebSocketDesktopClientChannel.java",
+      "sha256": "acc9c01b2efbbab40dfee01625228f36fdf8bb59936ce64806f4160dfc3917b5",
+      "bytes": 2510,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-core/src/test/java/com/monitoring/fortress/ws/WebSocketDesktopClientChannelTest.java",
+      "sha256": "8127587c778bcd152a3fa02b68c0e1cfcb1112b26971895a5d7bd8dcf951acf2",
+      "bytes": 7953,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/build-native.ps1",
+      "sha256": "8cd517ddb85b49f36625a6c9e85dafebc9d2a553e1101695a81d6cb17dbea4b0",
+      "bytes": 2137
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/build-native.sh",
+      "sha256": "a22de96f4b66aa57f65562d2644e09a79cfce650eeb349b76cc7c0ca0948d4e8",
+      "bytes": 760
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/pom.xml",
+      "sha256": "c9f47692949e9f99fbe89cf1d1c9f5fac710631ca0db90d7399f8f45f3ceb5fb",
+      "bytes": 1614
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/NativeAuditLibraries.java",
+      "sha256": "c10f0d6d4d50fb6e55db491b78bc9c31e9fedaa59ee64cc34acb1485feb7bcfe",
+      "bytes": 3422
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/NativeRdpRecorder.java",
+      "sha256": "98e31238341e9905d83db9e66de595f23b14081e4c5e482734359149e3a495d5",
+      "bytes": 995
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/NativeVncRecorder.java",
+      "sha256": "ac1272f9a85dd21d5acc6bb92ff02afb4be781360f5f9d83356fde28a74981f1",
+      "bytes": 6246
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/RdpAuditJournal.java",
+      "sha256": "97646a6f4de2a2c716b4c28fbdd896179c587912c5c49752c3cce8bc55d4f3bf",
+      "bytes": 8378
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/RdpJournalRecovery.java",
+      "sha256": "4f44d24b4e9ee9626b55dc500028943dd209dd278fbc9d43db36b97d4ba3b0fb",
+      "bytes": 5414
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/VncAuditJournal.java",
+      "sha256": "63334c000c5072963840f2058fa84b1ceeb8f8693278d890e3a9958773ffa3c4",
+      "bytes": 4033
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/java/com/monitoring/fortress/audit/nativevideo/VncJournalRecovery.java",
+      "sha256": "ddf073339dc1a431c7d5d24826b54f0034840783b6a7f01488668065416e0035",
+      "bytes": 4762
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/audit_core.c",
+      "sha256": "41764e14cef4da8537bd8c791868ba1419bdbe409780ae7d585e8df7ffba875c",
+      "bytes": 23101
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/audit_core.h",
+      "sha256": "ab10605310eaa363f7145bdcdc01dff1f3b4c150341a696d028efbcc7cc6df7e",
+      "bytes": 568
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/audit_jni.c",
+      "sha256": "e137a314fd983ef6bfbf88ade613fb15d5022eecfa2233b87b47c75be31c36c6",
+      "bytes": 4835
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/audit_verify.c",
+      "sha256": "309a2dec4709ed4928a83bbcfd361602f4380015224f35580ca8d75a3c95ca18",
+      "bytes": 3686
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/CMakeLists.txt",
+      "sha256": "60d408fc27819e0771dfea4f42af0caeb78872f44dc235be45449cd4ce219591",
+      "bytes": 1908
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/rdp_graphics.c",
+      "sha256": "0a9677f1d97efc283aaff1947c2dccc0bf7df16d242f6a0f45f9f5da7f22a8be",
+      "bytes": 22764
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/native/rdp_graphics.h",
+      "sha256": "eb1a9e7127a8f97c787c549d334b6f0454989b0a30fe7e9e4c5e2586b0720918",
+      "bytes": 485
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/audit-libraries.list",
+      "sha256": "a38f0d01fd0dea66f670f8c98f6c179eea1d2c718d01cfe775bd508fc09cc490",
+      "bytes": 210
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libavcodec.so.62",
+      "sha256": "4b27cbdb4b148fdeea9459d5f8d83b7100dfe9f7182bb7d8414da3dee8647892",
+      "bytes": 56641720
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libavformat.so.62",
+      "sha256": "5af381f0c920c89c3d2e8bbd92a9aceb220ab93c49d0e2507059c3975de74103",
+      "bytes": 12162488
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libavutil.so.60",
+      "sha256": "0545c852fbc831c64c2ee2c9172f4fedafa9d5c05c7e01569edfab4450b1f9f9",
+      "bytes": 6847032
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libcap.so.2",
+      "sha256": "2ff1908537ee41beb0455340349d2c9fbf4264e1a72266b629f9716dfbc867eb",
+      "bytes": 47336
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libdrm.so.2",
+      "sha256": "bab1e283c0fdd19eae10db2522fdc5806f0efee3c175e5e8bb1bc1b478c7e2b1",
+      "bytes": 84592
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libgcc_s.so.1",
+      "sha256": "86c74dbe83d2604e51df21cc37facfcfadadbe8caf7dc54cbd7bbf950083122c",
+      "bytes": 125352
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libsmart-vnc-audit.so",
+      "sha256": "5e5c41b00fc3f36129091f809dcea8645135f3de881f4da1bf0c6c296b6e012e",
+      "bytes": 62352
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libstdc++.so.6",
+      "sha256": "57689b14c278802ed029b950574148bd3512eb421f332bfb3664c87d20e1ef6c",
+      "bytes": 2333888
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libswresample.so.6",
+      "sha256": "f16878c1f0512c316f302a50e8f8d5212dbf33d4aa5844f3ecbe9b81e983216c",
+      "bytes": 121296
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libswscale.so.9",
+      "sha256": "9bab2bfe7d76c6fc8abec480f2392d8837470e0d1da2e628e140ddf366d9a2e6",
+      "bytes": 1129376
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libudev.so.1",
+      "sha256": "00150e2b4af39ce58814ddcf6d043453f283f8a084a831f0f44e890a233c7f84",
+      "bytes": 207256
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libva-drm.so.2",
+      "sha256": "9cf5b3c1a3f86222272ed27f68c7bfcb8d1850d8b2cc9a4037d8298583420b99",
+      "bytes": 14656
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libva.so.2",
+      "sha256": "7ee0c548a2ce345a74b482aef98a3ddcb825504db7f1cda75020f9f999fef1c1",
+      "bytes": 195088
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/linux-x86_64/libz.so.1",
+      "sha256": "91b8aae7eefe7d9127a8fd634522a4a0d7aa15063a2db1374b87e6e65cb19507",
+      "bytes": 100552
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/main/resources/native/windows-x86_64/smart-vnc-audit.dll",
+      "sha256": "d0fb0cf348af28581814c77ceac351cd8e192e32a935d20b350d29396eaccd3d",
+      "bytes": 159637
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/NativeAuditLibrariesTest.java",
+      "sha256": "ce7617fce6a816c250cb1d2ffbfde90117bde26cabb2c6dc131caa79f19aa778",
+      "bytes": 4003
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/NativeAuditTimelineTest.java",
+      "sha256": "aec9905d5d3a3b9207db1eaa97543341a3b3e7aa346bb109a226420d3e128b04",
+      "bytes": 11256
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/NativeRdpRecorderTest.java",
+      "sha256": "f0914a3372d54ba99cf5513e597843c0715cb93a9aa9ce154481de725e9582d4",
+      "bytes": 15058
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/NativeVncRecorderTest.java",
+      "sha256": "253194276a3ec8141d39c06a84f84b190a548460454d77e8d26145aec385d883",
+      "bytes": 5435
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/RdpAuditJournalTest.java",
+      "sha256": "54f22f8c3b74c9e9a76260245b10e6e82c5800813fbd2d346d2f236b7c901bc4",
+      "bytes": 5941
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-native-audit/src/test/java/com/monitoring/fortress/audit/nativevideo/VncAuditJournalTest.java",
+      "sha256": "c874a98511be57bde4dbb1d9258ccd0d845814a0b209d62fc8a1495ae8d4ae26",
+      "bytes": 4286
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/FreeRdpJniSession.java",
+      "sha256": "fc085b777d02c1f039cb7befad2329986b68af7fedc5c8a3799afae1c92792c0",
+      "bytes": 22289,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/FreeRdpNative.java",
+      "sha256": "df88aef9dfa2ea09ad0da5fa2d6f4829f328a71b44de8ee9c7eda806d35b0c98",
+      "bytes": 1918
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/FreeRdpNativeLibrary.java",
+      "sha256": "626cbc645de5e1f5cc034f04c78a6de1d4a0915e8db6db7562e84571b3bd7161",
+      "bytes": 8854
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/FreeRdpSessionRuntimeFactory.java",
+      "sha256": "e180f4209cc24fc2a132d7b118deab9056cec9dbe49507cbbae2ba44a72a8806",
+      "bytes": 6473
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/RdpGraphicsStream.java",
+      "sha256": "b9fda70eb5edb61475a70a885eb59d9ee8b66e653a2ea1bf31fe5ccf976d9c34",
+      "bytes": 3168
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/RdpNativeRecordingService.java",
+      "sha256": "134497ade59daf5aafa654bc8322ff866383580e6b3f2b15e180d063aef5c35b",
+      "bytes": 15472
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/RdpProperties.java",
+      "sha256": "e1ce213121786e9f98f1cbcdf2775a90c18c8286e2af9bd34f76e02eaffdd4a8",
+      "bytes": 13234,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/java/com/monitoring/fortress/protocol/rdp/RdpRuntimeConstants.java",
+      "sha256": "b1fde4e3e3a97068c5e0945f3f7b4dfe204b72fb5574bdef1e16e024d08bc9d0",
+      "bytes": 764
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/build-gfx-windows.ps1",
+      "sha256": "23c49a58d38051a0415f9f0add675a2de1f862be8e5f2c5c36a693896fdcab25",
+      "bytes": 7565,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/build-linux-jni.sh",
+      "sha256": "ac1d7ce7f49b1b07ec8cb9f501e680696ea2fbb473e07c1337b50076b8579fcc",
+      "bytes": 2725
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/CMakeLists.txt",
+      "sha256": "90057f2226dac8daa239106c7dd8d4bdf2577986ee51fde9fbd9beb7e454dcc4",
+      "bytes": 1996
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/linux-aarch64-toolchain.cmake",
+      "sha256": "b73c878868b54ae75e251c2f3372400087cc8ba1a887afd82b34e557e84a63f6",
+      "bytes": 419
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/smart_rdp_gfx_test.cpp",
+      "sha256": "2171759734522e4c43bbcbe9abd1fe5f81c706e96bad5870bb34eb549bbcc17b",
+      "bytes": 23652,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/smart_rdp_gfx.hpp",
+      "sha256": "75adffab96ce3107c4cafe1e2fa39f4c497cde9bfde2cd25d70dfe0ad2fc2915",
+      "bytes": 24674,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/native/smart_rdp_jni.cpp",
+      "sha256": "e236786fbfbd7ac1b3c4580089f497d2cd00f005cf3eee6e6a72fd3f9c2d55be",
+      "bytes": 75938
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/legacy.so",
+      "sha256": "809175e2329710d56010c19ee18f78dd9cbd184b139d6b2bb4eed109e6aa6d8c",
+      "bytes": 145560
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libcrypto.so.3",
+      "sha256": "56de08049fd303f6cf239188a3e754c0b1e480f9838f3e413a5bd98f4f812fea",
+      "bytes": 4501072
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libfreerdp-client3.so.3",
+      "sha256": "2af0edb49ef6592c40ee326ae89d3635dcc4d1ae43de95f191bbe221ee482166",
+      "bytes": 524448
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libfreerdp3.so.3",
+      "sha256": "ba6b564850a086939f9f39974ecd95760eea48b4da85d99e042ef0ae1967d8ce",
+      "bytes": 2782632
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libjpeg.so.62",
+      "sha256": "9e60fc6484b7b4da4ce5d783bedb08f2a89e3558c6c135f6dfc5b7a79efd8974",
+      "bytes": 850112
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libsmart-rdp-jni.so",
+      "sha256": "e34e807ed5081d8887abc844063a8677bc8ba94c5b5cfcea1b168a9408262d07",
+      "bytes": 474152,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libssl.so.3",
+      "sha256": "1c04abd54d3f722345285b56238250f300a0824c7309cd3d0d7e311acf3fe29f",
+      "bytes": 667928
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libwinpr3.so.3",
+      "sha256": "906a5f1fcc7c335ec681ec141e37c5f5800a390ca9f42e83ca8cf41b68ee0864",
+      "bytes": 1413552
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/libz.so.1",
+      "sha256": "91b8aae7eefe7d9127a8fd634522a4a0d7aa15063a2db1374b87e6e65cb19507",
+      "bytes": 100552
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/linux-x86_64/native-libraries.list",
+      "sha256": "894da1904f0bd1a86f860aceb496268a997405085accdac60042e3d0e75a01f0",
+      "bytes": 127
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libcrypto-57.dll",
+      "sha256": "ecd38a3f00e80b79b3dd273557adb45a19577bddf87b6c1a0633896eb769f736",
+      "bytes": 2163373
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libfreerdp-client3.dll",
+      "sha256": "188a2329cfc05f6628a6bfd9ed6a6b697fc8ead675ec93b54a29e9a439389105",
+      "bytes": 608807,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libfreerdp3.dll",
+      "sha256": "821880e3f8f1449f6b11273ce3aeec6fe916e12f638a5269e5b7f255e53ff568",
+      "bytes": 3122722,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libgcc_s_seh-1.dll",
+      "sha256": "561a97050be34e7e3f0559f5f9f8f0620fba67a38467c3fd4ff68d19fe65e274",
+      "bytes": 743936
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libssl-60.dll",
+      "sha256": "2967b6ff8bf72c95d1965f48378c9104af4e66e1adb8daec7be2abb7cadd94cd",
+      "bytes": 572905
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libwinpr3.dll",
+      "sha256": "c5aa1b347df21f43f282ee07149a25e0822c4465fa54f02f661cb67aafb65141",
+      "bytes": 1359390,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/libwinpthread-1.dll",
+      "sha256": "78899c5ba7e85cdd7c3d513f4a5c6bc0184be4f961b8d463f2162ee62df2629f",
+      "bytes": 68800
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/main/resources/native/windows-x86_64/smart-rdp-jni.dll",
+      "sha256": "81f23c005ba6657767f8ad0bc976cb47c1903ad2bc343c2406726471eb03d0f5",
+      "bytes": 601963,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/FreeRdpGraphicsNativeTest.java",
+      "sha256": "91ab4690154a7cef058ced06b59d19a637ca9bdd064b188b4b43ac0d728141e1",
+      "bytes": 1758
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/FreeRdpMandatoryRecordingTest.java",
+      "sha256": "c396ca83635ae4f2b3294b4e2719e6b5e1610842644fb20b163d90927f9fd11d",
+      "bytes": 6146
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/FreeRdpSessionFailureTest.java",
+      "sha256": "b0fd10fafc6bafb776cc7f1169d349fa6a3b777aba04667dc1f07dae4a06d71f",
+      "bytes": 3922,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/RdpGraphicsStreamTest.java",
+      "sha256": "88d1f0d73476d14bfc77cd8458b5b0eb465e24a5316105a623fc07d00b46a51c",
+      "bytes": 3107
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/RdpNativeRecordingServiceTest.java",
+      "sha256": "1e5781e3e839e4aef5fe04d12c69a301de71620bf9b94c2d01bfd499170d8d92",
+      "bytes": 6691
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-rdp/src/test/java/com/monitoring/fortress/protocol/rdp/RdpWebSocketPropertiesTest.java",
+      "sha256": "e89e39601e8c9048b38450fbc13bed761f79f22065a23c2e7d3a329852ceef7f",
+      "bytes": 2531,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/PolicyVncSocket.java",
+      "sha256": "10f02bae08d52df89bb6c0cf6ecff164c3c1d08d612855e9367cc54d5188d33e",
+      "bytes": 8162
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/RfbSessionRuntime.java",
+      "sha256": "227f7d4209c58f52611f0991d924d379f6ba90749553ea836d2acca80d92b30a",
+      "bytes": 19850
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/RfbStreamReader.java",
+      "sha256": "772bf4c9f3190971770c06db4bf8378e3845c104107c51e1c7bac441e35e797a",
+      "bytes": 5160
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/VernacularSessionRuntimeFactory.java",
+      "sha256": "486be521015ae2d857d9b5a9aeadac48f4ce699e55b477509f643deecbe732a6",
+      "bytes": 6194
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/VncKeySymMapper.java",
+      "sha256": "67857a885c65153686213802ec81471e737b4eb74ef782550620f3b348a0ba2b",
+      "bytes": 2335
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/main/java/com/monitoring/fortress/protocol/vnc/VncRuntimeConstants.java",
+      "sha256": "2ee70583b272082356d9c059152fe4deb549e7489ab9a99570d00882f591159b",
+      "bytes": 474
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/test/java/com/monitoring/fortress/protocol/vnc/PolicyVncSocketTest.java",
+      "sha256": "f301edbc5967f9db1bbc35d831e4a28c10c4596956ebf4d02ba8b6270186b0d1",
+      "bytes": 4522
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/test/java/com/monitoring/fortress/protocol/vnc/RfbNativeSessionTest.java",
+      "sha256": "39165b7453a645d09fe656e5adafcfe2b66ff6f205b4f61ccd4dfbd79053e189",
+      "bytes": 14682
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/test/java/com/monitoring/fortress/protocol/vnc/RfbPointerInputTest.java",
+      "sha256": "348c0ed572d10f5eb7cf4d309e44a8a785cceedbfb46079a8ce77180dbb041c4",
+      "bytes": 3040
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/test/java/com/monitoring/fortress/protocol/vnc/RfbStreamReaderTest.java",
+      "sha256": "0d73b9316480a9429419205c5e2717465fd103f4ea8709a9a85a74ec777ce315",
+      "bytes": 2315
+    },
+    {
+      "path": "smart-monitoring-modules/smart-monitoring-fortress/smart-monitoring-fortress-protocol/smart-monitoring-fortress-protocol-vnc/src/test/java/com/monitoring/fortress/protocol/vnc/VncKeySymMapperTest.java",
+      "sha256": "5afe83bdf35a1b340823c4d896386b793dd4e64954c3f740c7b8552d1c60d119",
+      "bytes": 1033
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/rdpFrameDecoder.js",
+      "sha256": "68e3bd39bb4d92b23bd2e278a5e0b82e3fac23583c6645fa283c0a9d768196a2",
+      "bytes": 25408
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/rdpFrameWorker.js",
+      "sha256": "54233469fa4d4a2d97a5d7e712c161c58008a8cae31e26185d1fdc72c922b04f",
+      "bytes": 1745,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/rdpRecordAssembler.js",
+      "sha256": "e4277d657457086206b231a0f48ec1a33fcce335ae380478160c848724fe4394",
+      "bytes": 2585,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/vendor/pako.esm.mjs",
+      "sha256": "94d300905740b5f3d1200df0bc79348319d080bce8e6474ed852bda4c22690ee",
+      "bytes": 226347
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/vendor/pako.LICENSE",
+      "sha256": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
+      "bytes": 1104
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/vncFrameDecoder.js",
+      "sha256": "bf2cfa103ca0880d056627c4f3ffe26224557ed7d5bff611c00d0605b8f5c869",
+      "bytes": 9755
+    },
+    {
+      "path": "smart-monitoring-ui-new/src/utils/vncFrameWorker.js",
+      "sha256": "2a68dfab4831d0dc0ae85cea26c19e494c86cdb205da93d2c122ba2431522480",
+      "bytes": 755
+    },
+    {
+      "path": "smart-monitoring-ui-new/tests/fortress/rdp-frame-decoder.spec.mjs",
+      "sha256": "eb8e3c6e3d47ef8f046c82c43c9ff1bcd6f1650d15374926167a82bbec912372",
+      "bytes": 10149
+    },
+    {
+      "path": "smart-monitoring-ui-new/tests/fortress/rdp-record-assembler.spec.mjs",
+      "sha256": "71e9483bee6320a17c1df0c0a82a1b6d92fbb3b94898ab973b13c2cb30d61242",
+      "bytes": 5211,
+      "capturedAt": "2026-11-24T02:41:46.363Z"
+    },
+    {
+      "path": "smart-monitoring-ui-new/tests/fortress/rdp-viewer.browser.mjs",
+      "sha256": "418021a7adb886179114be2733bd32f0661356f3047f2d6bdd9e9cdf49aa7545",
+      "bytes": 15680
+    },
+    {
+      "path": "smart-monitoring-ui-new/tests/fortress/vnc-frame-decoder.spec.mjs",
+      "sha256": "0564d5bf531f9d8b16c658997fddbc54b092dd14f38b583d702648c403fa99b9",
+      "bytes": 4543
+    },
+    {
+      "path": "smart-monitoring-ui-new/tests/fortress/vnc-viewer.browser.mjs",
+      "sha256": "7e092643634f6c985d3da80520e73fccff70b7a8f2209cdf9497ef86068a17c7",
+      "bytes": 8211
+    }
+  ],
+  "previousCapturedAt": "2026-11-23T02:00:50.149Z"
+}

@@ -1,0 +1,92 @@
+package com.panoragate.web.fortress.desktop;
+import com.panoragate.web.fortress.ssh.SshLoginSessions;
+
+import com.panoragate.fortress.service.FortressException;
+import com.panoragate.fortress.desktop.DesktopAccessService;
+import com.panoragate.fortress.desktop.DesktopModels.*;
+import com.panoragate.fortress.vo.AuthorizedConnectionTarget;
+import com.ruoyi.common.constant.CacheConstants;
+import com.ruoyi.common.core.domain.entity.SysUser;
+import com.ruoyi.common.core.domain.model.LoginUser;
+import com.ruoyi.common.core.redis.RedisCache;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.http.server.*;
+import org.springframework.mock.web.*;
+import org.springframework.web.socket.WebSocketHandler;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class DesktopTicketsTest {
+    DesktopAccessService access;
+    RedisCache redis;
+    SshLoginSessions logins;
+    DesktopTickets tickets;
+    MutableClock clock;
+    LoginUser login;
+    Grant grant;
+    final String origin="http://localhost:5173";
+    final ConnectRequest request=new ConnectRequest("endpoint","ip","account",null,1280,720);
+    @BeforeEach void setup() {
+        clock=new MutableClock(); redis=mock(RedisCache.class); access=mock(DesktopAccessService.class);
+        logins=new SshLoginSessions(redis); tickets=new DesktopTickets(access,logins,origin,clock);
+        var user=new SysUser(); user.setUserId(2L); user.setUserName("synthetic"); user.setStatus("0"); user.setDelFlag("0");
+        login=new LoginUser(2L,1L,user,Set.of("fortress:target:list"));login.setToken("server-only-login-key");login.setExpireTime(System.currentTimeMillis()+1800000);
+        when(redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY+login.getToken())).thenReturn(login);
+        var target=new AuthorizedConnectionTarget(); target.setFortressEndpointId("endpoint");target.setFortressAssetIpId("ip");
+        grant=new Grant(2L,"account","synthetic",target,"SHA256:"+"B".repeat(43),1);
+        when(access.authorize(2L,"endpoint","ip","account")).thenReturn(grant);
+    }
+    @Test void ticketsAreSingleUseBoundToOriginAndClientAndExpire() {
+        var first=tickets.issue(login,request,origin,"127.0.0.1"); assertEquals(43,first.ticket().length());
+        assertSame(grant,tickets.consume(first.ticket(),origin,"127.0.0.1").grant);
+        assertThrows(FortressException.class,()->tickets.consume(first.ticket(),origin,"127.0.0.1"));
+        var second=tickets.issue(login,request,origin,"127.0.0.1"); clock.now=clock.now.plusSeconds(30);
+        assertNotEquals(first.ticket(),second.ticket());
+        assertThrows(FortressException.class,()->tickets.consume(second.ticket(),origin,"127.0.0.1"));
+        var third=tickets.issue(login,request,origin,"127.0.0.1");
+        assertThrows(FortressException.class,()->tickets.consume(third.ticket(),origin,"192.0.2.1"));
+    }
+    @Test void logoutAndPermissionRevocationInvalidateAlreadyIssuedTickets() {
+        var ticket=tickets.issue(login,request,origin,"127.0.0.1");
+        when(redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY+login.getToken())).thenReturn(null);
+        assertThrows(FortressException.class,()->tickets.consume(ticket.ticket(),origin,"127.0.0.1"));
+        when(redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY+login.getToken())).thenReturn(login);
+        var revoked=tickets.issue(login,request,origin,"127.0.0.1");login.setPermissions(Set.of());
+        assertThrows(FortressException.class,()->tickets.consume(revoked.ticket(),origin,"127.0.0.1"));
+        assertThrows(FortressException.class,()->logins.require(login.getToken(),3L));
+    }
+    @Test void databaseGrantIsRecheckedAndNoCredentialIsIssuedByTicketService() {
+        var ticket=tickets.issue(login,request,origin,"127.0.0.1");
+        doThrow(FortressException.denied()).when(access).revalidate(grant);
+        assertThrows(FortressException.class,()->tickets.consume(ticket.ticket(),origin,"127.0.0.1"));
+        assertThrows(FortressException.class,()->tickets.issue(login,request,"https://untrusted.example","127.0.0.1"));
+        assertFalse(tickets.issue(login,request,origin,"127.0.0.1").toString().contains(login.getToken()));
+    }
+    @Test void handshakeAcceptsOnlyHeaderTicketAndNeverJwtOrQueryParameters() {
+        var issued=tickets.issue(login,request,origin,"127.0.0.1"); var interceptor=new DesktopWebSocketConfiguration.TicketHandshake(tickets);
+        var http=new MockHttpServletRequest("GET","/fortress/desktop/ws");http.setRemoteAddr("127.0.0.1");http.addHeader("Origin",origin);
+        http.addHeader("Sec-WebSocket-Protocol","panoragate, ticket."+issued.ticket());
+        var attrs=new HashMap<String,Object>();
+        assertTrue(interceptor.beforeHandshake(new ServletServerHttpRequest(http),new ServletServerHttpResponse(new MockHttpServletResponse()),mock(WebSocketHandler.class),attrs));
+        assertTrue(attrs.get("desktopHandshake") instanceof DesktopTickets.Handshake);
+        assertFalse(interceptor.beforeHandshake(new ServletServerHttpRequest(http),new ServletServerHttpResponse(new MockHttpServletResponse()),mock(WebSocketHandler.class),new HashMap<>()));
+        var query=new MockHttpServletRequest("GET","/fortress/desktop/ws");query.setQueryString("token=forged");query.addHeader("Authorization","Bearer forged");
+        assertFalse(interceptor.beforeHandshake(new ServletServerHttpRequest(query),new ServletServerHttpResponse(new MockHttpServletResponse()),mock(WebSocketHandler.class),new HashMap<>()));
+    }
+    @Test void boundedTicketsRejectFloodAndLiveLoginHonorsExactExpiration() {
+        tickets.issue(login,request,origin,"127.0.0.1");tickets.issue(login,request,origin,"127.0.0.1");
+        assertThrows(FortressException.class,()->tickets.issue(login,request,origin,"127.0.0.1"));
+        clock.now=clock.now.plusSeconds(30);tickets.issue(login,request,origin,"127.0.0.1");
+        login.setExpireTime(clock.millis());assertThrows(FortressException.class,()->logins.require(login.getToken(),2L));
+        assertThrows(IllegalArgumentException.class,()->new DesktopTickets(access,logins,"*",clock));
+        assertThrows(FortressException.class,()->tickets.issue(login,request,null,"127.0.0.1"));
+    }
+    static class MutableClock extends Clock {
+        Instant now=Instant.parse("2026-11-12T08:00:00Z");
+        @Override public ZoneId getZone() {return ZoneOffset.UTC;}
+        @Override public Clock withZone(ZoneId zone) {return this;}
+        @Override public Instant instant() {return now;}
+    }
+}

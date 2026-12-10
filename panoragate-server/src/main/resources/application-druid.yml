@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    druid:
+      master:
+        url: ${PANORAGATE_DB_URL:jdbc:mysql://127.0.0.1:3306/panoragate?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+        username: ${PANORAGATE_DB_USER:panoragate}
+        password: ${PANORAGATE_DB_PASSWORD:}
+      slave:
+        enabled: false
+        url:
+        username:
+        password:
+      initialSize: 1
+      minIdle: 1
+      maxActive: 20
+      maxWait: 10000
+      connectTimeout: 10000
+      socketTimeout: 30000
+      timeBetweenEvictionRunsMillis: 60000
+      minEvictableIdleTimeMillis: 300000
+      maxEvictableIdleTimeMillis: 900000
+      validationQuery: SELECT 1
+      testWhileIdle: true
+      testOnBorrow: false
+      testOnReturn: false
+      webStatFilter:
+        enabled: false
+      statViewServlet:
+        enabled: false
+      filter:
+        stat:
+          enabled: false
+        wall:
+          config:
+            multi-statement-allow: false

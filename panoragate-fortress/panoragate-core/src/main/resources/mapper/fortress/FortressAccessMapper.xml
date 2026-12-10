@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.panoragate.fortress.mapper.FortressAccessMapper">
+  <select id="roles" resultType="com.panoragate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role ORDER BY role_id</select>
+  <select id="role" resultType="com.panoragate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role WHERE role_id=#{roleId}</select>
+  <insert id="insertRole" useGeneratedKeys="true" keyProperty="roleId">INSERT INTO bus_fortress_role(role_name,status,remark,create_time) VALUES(#{roleName},#{status},#{remark},CURRENT_TIMESTAMP)</insert>
+  <update id="updateRole">UPDATE bus_fortress_role SET role_name=#{roleName},status=#{status},remark=#{remark},update_time=CURRENT_TIMESTAMP WHERE role_id=#{roleId}</update>
+  <delete id="deleteRole">DELETE FROM bus_fortress_role WHERE role_id=#{roleId}</delete>
+  <select id="activeUser" resultType="boolean">SELECT CASE WHEN COUNT(*)=1 THEN TRUE ELSE FALSE END FROM sys_user WHERE user_id=#{userId} AND status='0' AND del_flag='0'</select>
+  <select id="candidates" resultType="com.panoragate.fortress.model.RoleMember">SELECT user_id,user_name,nick_name FROM sys_user WHERE status='0' AND del_flag='0' <if test="keyword != null and keyword != ''">AND (user_name LIKE CONCAT('%',#{keyword},'%') OR nick_name LIKE CONCAT('%',#{keyword},'%'))</if> ORDER BY user_id LIMIT 50</select>
+  <sql id="auditorCandidateFilter">
+    FROM sys_user WHERE status='0' AND del_flag='0'
+    <if test="keyword != ''">
+      AND (LOCATE(LOWER(#{keyword}),LOWER(user_name)) &gt; 0 OR LOCATE(LOWER(#{keyword}),LOWER(nick_name)) &gt; 0)
+    </if>
+  </sql>
+  <select id="auditorCandidatePage" resultType="com.panoragate.fortress.model.RoleMember">
+    SELECT user_id,user_name,nick_name <include refid="auditorCandidateFilter"/>
+    ORDER BY user_id LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="auditorCandidateCount" resultType="long">SELECT COUNT(*) <include refid="auditorCandidateFilter"/></select>
+  <select id="auditorsById" resultType="com.panoragate.fortress.model.RoleMember">
+    SELECT user_id,user_name,nick_name FROM sys_user WHERE status='0' AND del_flag='0' AND user_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY user_id
+  </select>
+  <sql id="roleCandidateFilter">
+    FROM sys_user u WHERE u.status='0' AND u.del_flag='0'
+    AND NOT EXISTS(SELECT 1 FROM bus_fortress_role_user m WHERE m.fortress_role_id=#{roleId} AND m.user_id=u.user_id)
+    <if test="keyword != ''">AND (u.user_name LIKE CONCAT('%',#{keyword},'%') OR u.nick_name LIKE CONCAT('%',#{keyword},'%'))</if>
+  </sql>
+  <select id="candidatePage" resultType="com.panoragate.fortress.model.RoleMember">
+    SELECT u.user_id,u.user_name,u.nick_name <include refid="roleCandidateFilter"/>
+    ORDER BY u.user_id LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="candidateCount" resultType="long">SELECT COUNT(*) <include refid="roleCandidateFilter"/></select>
+  <select id="members" resultType="com.panoragate.fortress.model.RoleMember">SELECT u.user_id,u.user_name,u.nick_name FROM bus_fortress_role_user m JOIN sys_user u ON u.user_id=m.user_id WHERE m.fortress_role_id=#{roleId} ORDER BY u.user_id</select>
+  <insert id="addMember">INSERT INTO bus_fortress_role_user(fortress_role_id,user_id) SELECT #{roleId},#{userId} WHERE NOT EXISTS(SELECT 1 FROM bus_fortress_role_user WHERE fortress_role_id=#{roleId} AND user_id=#{userId})</insert>
+  <delete id="removeMember">DELETE FROM bus_fortress_role_user WHERE fortress_role_id=#{roleId} AND user_id=#{userId}</delete>
+  <select id="grants" resultType="com.panoragate.fortress.model.ResourceGrant">
+    SELECT g.*,a.asset_name,a.asset_group_id,hg.group_name AS asset_group_name,i.ip_address,e.protocol,c.account
+    FROM bus_fortress_grant g JOIN bus_fortress_endpoint e ON e.id=g.endpoint_id
+    JOIN bus_fortress_asset a ON a.id=e.fortress_asset_id
+    LEFT JOIN pg_fortress_host_group hg ON hg.id=a.asset_group_id
+    LEFT JOIN bus_fortress_asset_ip i ON i.id=COALESCE(g.asset_ip_id,e.default_ip_id)
+    LEFT JOIN bus_fortress_account c ON c.id=g.account_id WHERE g.role_id=#{roleId} ORDER BY g.id
+  </select>
+  <select id="lockRole" resultType="java.lang.Long">SELECT role_id FROM bus_fortress_role WHERE role_id=#{roleId} FOR UPDATE</select>
+  <insert id="addGrant">
+    INSERT INTO bus_fortress_grant(role_id,endpoint_id,asset_ip_id,account_id,fortress_asset_id,shared_ips)
+    SELECT #{roleId},e.id,#{assetIpId,jdbcType=VARCHAR},#{accountId},e.fortress_asset_id,#{sharedIps,jdbcType=BOOLEAN}
+    FROM bus_fortress_endpoint e WHERE e.id=#{endpointId}
+    AND NOT EXISTS (SELECT 1 FROM bus_fortress_grant g
+      WHERE g.role_id=#{roleId} AND g.endpoint_id=e.id AND g.account_id=#{accountId}
+      AND (g.shared_ips=1 OR g.asset_ip_id=#{assetIpId,jdbcType=VARCHAR}))
+  </insert>
+  <insert id="addManualGrant">
+    INSERT INTO bus_fortress_grant(role_id,endpoint_id,asset_ip_id,account_id,fortress_asset_id,shared_ips)
+    SELECT #{roleId},e.id,NULL,NULL,e.fortress_asset_id,1 FROM bus_fortress_endpoint e WHERE e.id=#{endpointId}
+    AND NOT EXISTS (SELECT 1 FROM bus_fortress_grant g WHERE g.role_id=#{roleId} AND g.endpoint_id=e.id AND g.account_id IS NULL)
+  </insert>
+  <delete id="removeEndpointGrant">
+    DELETE FROM bus_fortress_grant WHERE role_id=#{roleId} AND endpoint_id=#{endpointId}
+    <choose>
+      <when test="accountId != null">AND account_id=#{accountId}</when>
+      <otherwise>AND account_id IS NULL</otherwise>
+    </choose>
+  </delete>
+  <delete id="removeIpGrants">
+    DELETE FROM bus_fortress_grant WHERE role_id=#{roleId} AND endpoint_id=#{endpointId} AND account_id=#{accountId} AND asset_ip_id IS NOT NULL
+  </delete>
+  <delete id="removeGrant">DELETE FROM bus_fortress_grant WHERE id=#{grantId} AND role_id=#{roleId}</delete>
+
+  <!-- Every qualifying row is a complete grant; permissions from unrelated roles cannot combine. -->
+  <sql id="authorizedJoins">
+    FROM bus_fortress_grant g
+    JOIN bus_fortress_role r ON r.role_id=g.role_id AND r.status='0'
+    JOIN bus_fortress_role_user m ON m.fortress_role_id=r.role_id
+    JOIN sys_user u ON u.user_id=m.user_id AND u.status='0' AND u.del_flag='0'
+    JOIN bus_fortress_endpoint e ON e.id=g.endpoint_id AND e.enabled=1 AND e.source_status='ACTIVE'
+    JOIN bus_fortress_asset a ON a.id=e.fortress_asset_id AND a.enabled=1 AND a.source_status='ACTIVE'
+    JOIN bus_fortress_asset_ip i ON i.fortress_asset_id=a.id AND i.enabled=1 AND i.source_status='ACTIVE'
+      AND (i.id=g.asset_ip_id OR (g.asset_ip_id IS NULL AND g.shared_ips=1))
+    LEFT JOIN bus_fortress_account c ON c.id=g.account_id AND c.fortress_endpoint_id=e.id AND c.fortress_asset_id=a.id
+    WHERE u.user_id=#{userId} AND (c.id IS NOT NULL OR (g.account_id IS NULL AND g.shared_ips=1 AND g.asset_ip_id IS NULL))
+  </sql>
+  <select id="targets" resultType="com.panoragate.fortress.vo.AuthorizedConnectionTarget">
+    SELECT a.id AS fortress_asset_id,e.id AS fortress_endpoint_id,i.id AS fortress_asset_ip_id,a.asset_name,i.ip_address,COALESCE(e.override_port,e.source_port) AS port,e.protocol,e.component_name,e.component_version,
+      a.asset_group_id,(SELECT h.group_name FROM pg_fortress_host_group h WHERE h.id=a.asset_group_id) AS asset_group_name,
+      MAX(CASE WHEN g.account_id IS NULL THEN 1 ELSE 0 END) AS manual_login
+    <include refid="authorizedJoins"/>
+    <if test="endpointId != null">AND e.id=#{endpointId}</if>
+    <if test="ipId != null">AND i.id=#{ipId}</if>
+    GROUP BY a.id,e.id,i.id,a.asset_name,a.asset_group_id,i.ip_address,e.override_port,e.source_port,e.protocol,e.component_name,e.component_version
+    ORDER BY a.asset_name,e.id,i.id
+  </select>
+  <select id="manualGrant" resultType="java.lang.Long">
+    SELECT MIN(g.id) <include refid="authorizedJoins"/> AND e.id=#{endpointId} AND i.id=#{ipId} AND g.account_id IS NULL
+  </select>
+  <select id="authorizedAccounts" resultType="com.panoragate.fortress.dto.FortressAccountView">
+    SELECT DISTINCT <include refid="com.panoragate.fortress.mapper.FortressAccountMapper.safeColumns"/>
+    <include refid="authorizedJoins"/> AND e.id=#{endpointId} AND i.id=#{ipId} AND c.id IS NOT NULL ORDER BY c.account,c.id
+  </select>
+  <select id="credential" resultType="com.panoragate.fortress.domain.BusFortressAccount">
+    SELECT DISTINCT c.*,e.protocol <include refid="authorizedJoins"/>
+    AND e.id=#{endpointId} AND i.id=#{ipId} AND c.id=#{accountId} AND e.protocol=#{protocol}
+  </select>
+</mapper>

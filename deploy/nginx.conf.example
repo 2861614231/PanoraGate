@@ -1,0 +1,25 @@
+# Set the real panoragate-ui/dist directory before use.
+# Configure HTTPS for the deployed site.
+server {
+    listen 8088;
+    server_name localhost;
+    root __PANORAGATE_UI_DIST__;
+    index index.html;
+    client_max_body_size 25m;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /prod-api/ {
+        proxy_pass http://127.0.0.1:8080/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;
+    }
+}

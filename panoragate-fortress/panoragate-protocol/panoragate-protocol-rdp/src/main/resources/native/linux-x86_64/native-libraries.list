@@ -1,0 +1,7 @@
+libz.so.1
+libcrypto.so.3
+libssl.so.3
+libwinpr3.so.3
+libfreerdp3.so.3
+libfreerdp-client3.so.3
+libsmart-rdp-jni.so

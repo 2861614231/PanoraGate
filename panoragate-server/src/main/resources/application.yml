@@ -1,0 +1,118 @@
+# Public defaults only. Provide credentials via external configuration or ConfigTree files.
+ruoyi:
+  name: PanoraGate
+  version: 0.1.0-SNAPSHOT
+  copyrightYear: 2026
+  profile: ${PANORAGATE_STORAGE_PATH:./data}
+  addressEnabled: false
+  captchaType: math
+server:
+  port: ${PANORAGATE_PORT:8080}
+  servlet:
+    context-path: /
+  tomcat:
+    threads:
+      max: 200
+      min-spare: 10
+spring:
+  application:
+    name: panoragate
+  profiles:
+    active: druid
+  messages:
+    basename: i18n/messages
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  data:
+    redis:
+      host: ${PANORAGATE_REDIS_HOST:127.0.0.1}
+      port: ${PANORAGATE_REDIS_PORT:6379}
+      database: ${PANORAGATE_REDIS_DATABASE:0}
+      password: ${PANORAGATE_REDIS_PASSWORD:}
+      timeout: 10s
+      lettuce:
+        pool:
+          min-idle: 0
+          max-idle: 8
+          max-active: 8
+          max-wait: 2s
+logging:
+  level:
+    com.ruoyi: info
+    com.panoragate: info
+    org.springframework: warn
+user:
+  password:
+    loginMinLength: ${PANORAGATE_LOGIN_MIN_LENGTH:12}
+    maxRetryCount: 5
+    lockTime: 10
+token:
+  header: Authorization
+  secret: ${PANORAGATE_TOKEN_SECRET:}
+  expireTime: 30
+mybatis:
+  typeAliasesPackage: com.ruoyi.**.domain,com.panoragate.**.domain
+  mapperLocations: classpath*:mapper/**/*Mapper.xml
+  configLocation: classpath:mybatis/mybatis-config.xml
+pagehelper:
+  helperDialect: mysql
+  supportMethodsArguments: true
+  params: count=countSql
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+referer:
+  enabled: false
+  allowed-domains: localhost,127.0.0.1
+xss:
+  enabled: true
+  excludes: /system/notice
+  urlPatterns: /system/*,/monitor/*,/tool/*
+panoragate:
+  desktop:
+    allowed-origins: ${PANORAGATE_WEB_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088}
+    recording-directory: ${PANORAGATE_DESKTOP_RECORDING_PATH:./recordings/desktop}
+    recording-max-bytes: ${PANORAGATE_DESKTOP_RECORDING_MAX_BYTES:536870912}
+    recording-total-max-bytes: ${PANORAGATE_DESKTOP_RECORDING_TOTAL_MAX_BYTES:10737418240}
+    recording-min-free-bytes: ${PANORAGATE_DESKTOP_RECORDING_MIN_FREE_BYTES:268435456}
+  ssh:
+    allowed-origins: ${PANORAGATE_WEB_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088}
+    recording-directory: ${PANORAGATE_SSH_RECORDING_PATH:./recordings/ssh}
+    recording-max-bytes: ${PANORAGATE_SSH_RECORDING_MAX_BYTES:104857600}
+    recording-total-max-bytes: ${PANORAGATE_SSH_RECORDING_TOTAL_MAX_BYTES:10737418240}
+    recording-min-free-bytes: ${PANORAGATE_SSH_RECORDING_MIN_FREE_BYTES:268435456}
+    recording-warning-percent: ${PANORAGATE_SSH_RECORDING_WARNING_PERCENT:80}
+    recording-retention-days: ${PANORAGATE_SSH_RECORDING_RETENTION_DAYS:0}
+    recording-cleanup-enabled: ${PANORAGATE_SSH_RECORDING_CLEANUP_ENABLED:false}
+    recording-cleanup-batch: 100
+    native:
+      enabled: ${PANORAGATE_SSH_NATIVE_ENABLED:false}
+      bind-host: ${PANORAGATE_SSH_NATIVE_BIND_HOST:127.0.0.1}
+      port: ${PANORAGATE_SSH_NATIVE_PORT:2222}
+      advertised-host: ${PANORAGATE_SSH_NATIVE_HOST:}
+      advertised-port: ${PANORAGATE_SSH_NATIVE_PUBLIC_PORT:2222}
+      host-key: ${PANORAGATE_SSH_NATIVE_HOST_KEY:./keys/ssh_host_ecdsa_key}
+
+fortress:
+  management:
+    rdp:
+      enabled: ${PANORAGATE_RDP_ENABLED:true}
+      web-frame-pacing-enabled: false
+      accept-untrusted-certificates: false
+      clipboard-enabled: false
+      file-transfer-enabled: false
+    vnc:
+      enabled: ${PANORAGATE_VNC_ENABLED:true}
+      allow-insecure-no-auth: false
+      clipboard-enabled: false
+      extended-clipboard-enabled: false
+      recording-enabled: true
+      recording-required: true
+      recording-max-bytes: 536870912

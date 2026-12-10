@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>com.panoragate</groupId><artifactId>panoragate</artifactId><version>0.1.0-SNAPSHOT</version><relativePath>../../pom.xml</relativePath></parent>
+    <artifactId>panoragate-media</artifactId>
+    <description>Isolated H.264/WebRTC video processes shared by HTTP and VNC.</description>
+    <properties>
+        <webrtc.version>0.20.0</webrtc.version>
+        <!-- 可用 -Dwebrtc.native.classifier=linux-aarch64 交叉打包。 -->
+        <webrtc.native.classifier>linux-x86_64</webrtc.native.classifier>
+        <javacpp.version>1.5.14</javacpp.version>
+        <ffmpeg.version>8.1.2-${javacpp.version}</ffmpeg.version>
+        <ffmpeg.native.platform>${webrtc.native.classifier}</ffmpeg.native.platform>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.onvoid.webrtc</groupId>
+            <artifactId>webrtc-java</artifactId>
+            <version>${webrtc.version}</version>
+            <!-- 上游 POM 会自动拉取构建机架构的 JNI；通用包只保留编译 API。 -->
+            <exclusions>
+                <exclusion>
+                    <groupId>dev.onvoid.webrtc</groupId>
+                    <artifactId>webrtc-java</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>dev.onvoid.webrtc</groupId>
+            <artifactId>webrtc-java</artifactId>
+            <version>${webrtc.version}</version>
+            <classifier>${webrtc.native.classifier}</classifier>
+            <scope>runtime</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>dev.onvoid.webrtc</groupId>
+                    <artifactId>webrtc-java</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>ffmpeg</artifactId>
+            <version>${ffmpeg.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>ffmpeg</artifactId>
+            <version>${ffmpeg.version}</version>
+            <!-- GPL 构建包含 libx264；普通构建没有 ultrafast 编码器。 -->
+            <classifier>${ffmpeg.native.platform}-gpl</classifier>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>javacpp</artifactId>
+            <version>${javacpp.version}</version>
+            <classifier>${ffmpeg.native.platform}</classifier>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency><groupId>com.alibaba.fastjson2</groupId><artifactId>fastjson2</artifactId></dependency>
+        <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></dependency>
+        <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></dependency>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    </dependencies>
+    <profiles>
+        <profile>
+            <id>webrtc-windows-x86_64</id>
+            <activation><os><family>windows</family><arch>amd64</arch></os></activation>
+            <properties><webrtc.native.classifier>windows-x86_64</webrtc.native.classifier></properties>
+        </profile>
+        <profile>
+            <id>webrtc-linux-aarch64</id>
+            <activation><os><name>Linux</name><arch>aarch64</arch></os></activation>
+            <properties>
+                <webrtc.native.classifier>linux-aarch64</webrtc.native.classifier>
+                <ffmpeg.native.platform>linux-arm64</ffmpeg.native.platform>
+            </properties>
+        </profile>
+        <profile>
+            <id>ffmpeg-cross-linux-aarch64</id>
+            <activation><property><name>webrtc.native.classifier</name><value>linux-aarch64</value></property></activation>
+            <properties><ffmpeg.native.platform>linux-arm64</ffmpeg.native.platform></properties>
+        </profile>
+    </profiles>
+</project>

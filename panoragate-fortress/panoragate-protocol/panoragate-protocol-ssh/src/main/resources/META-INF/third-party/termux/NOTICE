@@ -1,0 +1,9 @@
+Termux terminal-emulator
+https://github.com/termux/termux-app/tree/8629e632fcb95da272221be327db653fb24befe9/terminal-emulator
+Upstream revision: 8629e632fcb95da272221be327db653fb24befe9 (2026-09-26)
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+Derived from Android Terminal Emulator by Jack Palevich.
+Copyright (C) 2011-2023 Jack Palevich and Termux contributors.
+The terminal-emulator library is an Apache-2.0 exception to the application license.
+Local modifications remove Android/UI/bitmap dependencies and bound control strings.
+This distribution includes text, color, Unicode width and VT parsing code only.

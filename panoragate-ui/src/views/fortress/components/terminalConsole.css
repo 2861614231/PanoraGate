@@ -1,0 +1,15 @@
+.terminal-console { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.terminal-console :deep(svg.arco-icon) { display: inline-block; width: 1em; height: 1em; }
+.console-toolbar,.terminal-search { display: flex; gap: 8px; align-items: center; padding: 5px 8px; flex-wrap: wrap; background: var(--workspace-toolbar); }
+.console-toolbar { min-height: 36px; }
+.console-toolbar > span,.terminal-search > span { color: var(--color-text-2); font-size: 12px; overflow-wrap: anywhere; }
+.console-actions { display: flex; gap: 2px; margin-left: auto; }
+.console-actions :deep(.arco-btn) { font-size: 16px; }
+.console-actions :deep(.arco-btn-text:not(.arco-btn-disabled)) { color: var(--color-text-1); }
+.console-actions :deep(.arco-btn-text:not(.arco-btn-disabled):hover) { background: var(--color-fill-3); }
+.console-action-label { margin-inline-start: 4px; font-size: 12px; }
+.console-status { display: inline-flex; gap: 6px; align-items: center; }
+.console-status::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--color-text-4); }
+.console-status.connected::before { background: var(--workspace-accent); }
+.terminal-search :deep(.arco-input-wrapper) { width: min(235px, 100%); }
+.terminal-screen { flex: 1; min-height: 0; min-width: 0; padding: 8px; overflow: hidden; }

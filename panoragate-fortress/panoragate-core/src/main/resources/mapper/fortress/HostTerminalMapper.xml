@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.panoragate.fortress.mapper.HostTerminalMapper">
+  <sql id="authorizedTarget">
+    EXISTS (SELECT 1 <include refid="com.panoragate.fortress.mapper.FortressAccessMapper.authorizedJoins"/>
+      AND e.id=t.endpoint_id AND i.id=t.asset_ip_id)
+  </sql>
+  <select id="favorites" resultType="com.panoragate.fortress.model.HostTerminalModels$Target">
+    SELECT t.endpoint_id,t.asset_ip_id AS ip_id FROM pg_terminal_favorite t WHERE t.user_id=#{userId}
+    AND <include refid="authorizedTarget"/>
+    ORDER BY t.endpoint_id,t.asset_ip_id
+  </select>
+  <select id="recent" resultType="com.panoragate.fortress.model.HostTerminalModels$Recent">
+    SELECT t.endpoint_id,t.asset_ip_id AS ip_id,MAX(t.connected_at) AS connected_at
+    FROM (
+      SELECT endpoint_id,asset_ip_id,connected_at FROM pg_ssh_session WHERE user_id=#{userId} AND connected_at IS NOT NULL
+      UNION ALL
+      SELECT endpoint_id,asset_ip_id,connected_at FROM pg_database_session WHERE user_id=#{userId} AND connected_at IS NOT NULL
+      UNION ALL
+      SELECT endpoint_id,asset_ip_id,connected_at FROM pg_desktop_session WHERE user_id=#{userId} AND connected_at IS NOT NULL
+    ) t
+    WHERE <include refid="authorizedTarget"/>
+    GROUP BY t.endpoint_id,t.asset_ip_id ORDER BY connected_at DESC,t.endpoint_id,t.asset_ip_id LIMIT 30
+  </select>
+</mapper>

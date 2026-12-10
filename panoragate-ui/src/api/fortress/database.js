@@ -1,0 +1,15 @@
+import request from '@/utils/request'
+const root = '/fortress/database'
+export const openDatabase = data => request({ url: root + '/sessions', method: 'post', data, timeout: 30000, silentError: true, headers: { repeatSubmit: false } })
+export const executeDatabase = (id, command, approvalId) => request({ url: root + '/sessions/' + id + '/commands', method: 'post', data: { command, approvalId }, timeout: 30000, silentError: true, headers: { repeatSubmit: false } })
+export const databaseSessions = () => request({ url: root + '/sessions' })
+export const databaseEvents = (id, afterId = 0, groupCommands = false) => request({ url: root + '/sessions/' + id + '/events', params: { afterId, groupCommands } })
+export const databaseReplay = id => request({ url: root + '/sessions/' + id + '/replay', timeout: 30000, silentError: true })
+export const closeDatabase = (id, silentError = false) => request({ url: root + '/sessions/' + id + '/close', method: 'post', silentError })
+export const databasePolicy = id => request({ url: root + '/endpoints/' + id + '/policy' })
+export const saveDatabasePolicy = (id, data) => request({ url: root + '/endpoints/' + id + '/policy', method: 'put', data })
+export const requestApproval = data => request({ url: root + '/my/approvals', method: 'post', data })
+export const myApprovals = () => request({ url: root + '/my/approvals' })
+export const databaseApprovals = () => request({ url: root + '/approvals' })
+export const decideApproval = (id, approved, reason) => request({ url: root + '/approvals/' + id + '/decision', method: 'post', data: { approved, reason } })
+export const cancelApproval = id => request({ url: root + '/my/approvals/' + id, method: 'delete' })

@@ -1,0 +1,14 @@
+libgcc_s.so.1
+libstdc++.so.6
+libcap.so.2
+libudev.so.1
+libz.so.1
+libdrm.so.2
+libva.so.2
+libva-drm.so.2
+libavutil.so.60
+libswresample.so.6
+libavcodec.so.62
+libavformat.so.62
+libswscale.so.9
+libsmart-vnc-audit.so

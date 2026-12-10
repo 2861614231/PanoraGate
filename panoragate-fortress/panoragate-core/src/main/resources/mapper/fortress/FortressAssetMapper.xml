@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.panoragate.fortress.mapper.FortressAssetMapper">
+  <select id="list" resultType="com.panoragate.fortress.domain.BusFortressAsset">
+    SELECT a.*,g.group_name AS asset_group_name FROM bus_fortress_asset a
+    LEFT JOIN pg_fortress_host_group g ON g.id=a.asset_group_id
+    <if test="keyword != null and keyword != ''">
+      WHERE a.asset_name LIKE CONCAT('%',#{keyword},'%') OR EXISTS
+      (SELECT 1 FROM bus_fortress_asset_ip i WHERE i.fortress_asset_id=a.id AND i.ip_address LIKE CONCAT('%',#{keyword},'%'))
+    </if>
+    ORDER BY a.create_time DESC,a.id
+  </select>
+  <sql id="grantCandidateFilter">
+    WHERE a.enabled=1 AND a.source_status='ACTIVE'
+    AND EXISTS (SELECT 1 FROM bus_fortress_asset_ip i WHERE i.fortress_asset_id=a.id AND i.enabled=1 AND i.source_status='ACTIVE')
+    AND EXISTS (SELECT 1 FROM bus_fortress_endpoint e WHERE e.fortress_asset_id=a.id AND e.enabled=1 AND e.source_status='ACTIVE'
+      <if test="protocol != ''">AND e.protocol=#{protocol}</if>)
+    <if test="keyword != ''">
+      AND (a.asset_name LIKE CONCAT('%',#{keyword},'%') OR EXISTS
+        (SELECT 1 FROM bus_fortress_asset_ip i WHERE i.fortress_asset_id=a.id AND i.enabled=1 AND i.source_status='ACTIVE'
+          AND i.ip_address LIKE CONCAT('%',#{keyword},'%')))
+    </if>
+    <include refid="assetGroupFilter"/>
+  </sql>
+  <sql id="assetGroupFilter">
+    <choose>
+      <when test="ungrouped">AND a.asset_group_id IS NULL</when>
+      <when test="groupIds != null">
+        AND a.asset_group_id IN <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">#{groupId}</foreach>
+      </when>
+    </choose>
+  </sql>
+  <sql id="accountAssetFilter">
+    <where>
+      <if test="keyword != ''">
+        AND (LOCATE(LOWER(#{keyword}), LOWER(a.asset_name)) &gt; 0 OR EXISTS
+          (SELECT 1 FROM bus_fortress_asset_ip i WHERE i.fortress_asset_id=a.id AND LOCATE(LOWER(#{keyword}), LOWER(i.ip_address)) &gt; 0))
+      </if>
+      <include refid="assetGroupFilter"/>
+      <if test="enabled != null">AND a.enabled=#{enabled}</if>
+    </where>
+  </sql>
+  <select id="accountAssetPage" resultType="com.panoragate.fortress.domain.BusFortressAsset">
+    SELECT a.id,a.asset_name,a.enabled,a.system_type,g.group_name AS asset_group_name FROM bus_fortress_asset a
+    LEFT JOIN pg_fortress_host_group g ON g.id=a.asset_group_id
+    <include refid="accountAssetFilter"/>
+    ORDER BY a.asset_name,a.id LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="accountAssetEnabledCount" resultType="long">
+    SELECT COUNT(*) FROM bus_fortress_asset a <include refid="accountAssetFilter"/>
+  </select>
+  <select id="accountAssetIps" resultType="com.panoragate.fortress.domain.BusFortressAssetIp">
+    SELECT fortress_asset_id,ip_address FROM bus_fortress_asset_ip
+    WHERE fortress_asset_id IN <foreach collection="assetIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY fortress_asset_id,enabled DESC,priority,id
+  </select>
+  <select id="grantCandidatePage" resultType="com.panoragate.fortress.domain.BusFortressAsset">
+    SELECT a.id,a.asset_name,a.asset_group_id,g.group_name AS asset_group_name FROM bus_fortress_asset a
+    LEFT JOIN pg_fortress_host_group g ON g.id=a.asset_group_id
+    <include refid="grantCandidateFilter"/>
+    ORDER BY a.asset_name,a.id LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="grantCandidateCount" resultType="long">
+    SELECT COUNT(*) FROM bus_fortress_asset a <include refid="grantCandidateFilter"/>
+  </select>
+  <select id="grantCandidateIps" resultType="com.panoragate.fortress.domain.BusFortressAssetIp">
+    SELECT fortress_asset_id,ip_address FROM bus_fortress_asset_ip WHERE enabled=1 AND source_status='ACTIVE'
+    AND fortress_asset_id IN <foreach collection="assetIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY priority,id
+  </select>
+  <select id="grantCandidateProtocols" resultType="com.panoragate.fortress.domain.BusFortressEndpoint">
+    SELECT DISTINCT fortress_asset_id,protocol FROM bus_fortress_endpoint WHERE enabled=1 AND source_status='ACTIVE'
+    AND fortress_asset_id IN <foreach collection="assetIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY fortress_asset_id,protocol
+  </select>
+  <select id="findAsset" resultType="com.panoragate.fortress.domain.BusFortressAsset">SELECT a.*,g.group_name AS asset_group_name FROM bus_fortress_asset a LEFT JOIN pg_fortress_host_group g ON g.id=a.asset_group_id WHERE a.id=#{id}</select>
+  <select id="lockAsset" resultType="string">SELECT id FROM bus_fortress_asset WHERE id=#{id} FOR UPDATE</select>
+  <select id="hostGroups" resultType="com.panoragate.fortress.model.FortressRequests$HostGroup">SELECT id,parent_id,group_name FROM pg_fortress_host_group ORDER BY group_name,id</select>
+  <select id="hostGroup" resultType="com.panoragate.fortress.model.FortressRequests$HostGroup">SELECT id,parent_id,group_name FROM pg_fortress_host_group WHERE id=#{id}</select>
+  <insert id="insertHostGroup">INSERT INTO pg_fortress_host_group(id,parent_id,parent_scope,group_name) VALUES(#{id},#{parentId},COALESCE(#{parentId},''),#{groupName})</insert>
+  <update id="renameHostGroup">UPDATE pg_fortress_host_group SET group_name=#{name} WHERE id=#{id}</update>
+  <delete id="deleteHostGroup">DELETE FROM pg_fortress_host_group WHERE id=#{id}</delete>
+  <select id="countGroupContents" resultType="int">SELECT (SELECT COUNT(*) FROM pg_fortress_host_group WHERE parent_id=#{id})+(SELECT COUNT(*) FROM bus_fortress_asset WHERE asset_group_id=#{id})</select>
+  <select id="hostSpec" resultType="com.panoragate.fortress.model.FortressRequests$HostSpec">
+    SELECT serial_number,manufacturer,device_model,system_name,cpu_model,cpu_cores,cpu_threads,cpu_speed,memory_size,disk_size,upload_bandwidth,download_bandwidth,public_address,private_address,owner_name,provisioned_on,expires_on FROM pg_fortress_host_spec WHERE asset_id=#{assetId}
+  </select>
+  <delete id="deleteHostSpec">DELETE FROM pg_fortress_host_spec WHERE asset_id=#{assetId}</delete>
+  <insert id="insertHostSpec">
+    INSERT INTO pg_fortress_host_spec(asset_id,serial_number,manufacturer,device_model,system_name,cpu_model,cpu_cores,cpu_threads,cpu_speed,memory_size,disk_size,upload_bandwidth,download_bandwidth,public_address,private_address,owner_name,provisioned_on,expires_on)
+    VALUES(#{assetId},#{spec.serialNumber},#{spec.manufacturer},#{spec.deviceModel},#{spec.systemName},#{spec.cpuModel},#{spec.cpuCores},#{spec.cpuThreads},#{spec.cpuSpeed},#{spec.memorySize},#{spec.diskSize},#{spec.uploadBandwidth},#{spec.downloadBandwidth},#{spec.publicAddress},#{spec.privateAddress},#{spec.ownerName},#{spec.provisionedOn},#{spec.expiresOn})
+  </insert>
+  <select id="ips" resultType="com.panoragate.fortress.domain.BusFortressAssetIp">SELECT * FROM bus_fortress_asset_ip WHERE fortress_asset_id=#{assetId} ORDER BY priority,id</select>
+  <select id="findIp" resultType="com.panoragate.fortress.domain.BusFortressAssetIp">SELECT * FROM bus_fortress_asset_ip WHERE id=#{id}</select>
+  <sql id="endpointSelect">SELECT e.*,a.asset_name,i.ip_address AS default_ip FROM bus_fortress_endpoint e JOIN bus_fortress_asset a ON a.id=e.fortress_asset_id LEFT JOIN bus_fortress_asset_ip i ON i.id=e.default_ip_id</sql>
+  <select id="endpoints" resultType="com.panoragate.fortress.domain.BusFortressEndpoint"><include refid="endpointSelect"/> WHERE e.fortress_asset_id=#{assetId} ORDER BY e.component_name,e.id</select>
+  <select id="findEndpoint" resultType="com.panoragate.fortress.domain.BusFortressEndpoint"><include refid="endpointSelect"/> WHERE e.id=#{id}</select>
+  <insert id="insertAsset">INSERT INTO bus_fortress_asset(id,asset_name,system_type,asset_group_id,enabled,source_status,create_by,create_time,remark) VALUES(#{id},#{assetName},#{systemType},#{assetGroupId},#{enabled},'ACTIVE',#{createBy},CURRENT_TIMESTAMP,#{remark})</insert>
+  <update id="updateAsset">UPDATE bus_fortress_asset SET asset_name=#{assetName},system_type=#{systemType},asset_group_id=#{assetGroupId},enabled=#{enabled},remark=#{remark},update_by=#{updateBy},update_time=CURRENT_TIMESTAMP WHERE id=#{id}</update>
+  <insert id="insertIp">INSERT INTO bus_fortress_asset_ip(id,fortress_asset_id,ip_address,enabled,source_status,priority) VALUES(#{id},#{fortressAssetId},#{ipAddress},1,'ACTIVE',0)</insert>
+  <update id="setIpEnabled">UPDATE bus_fortress_asset_ip SET enabled=#{enabled} WHERE id=#{id}</update>
+  <insert id="insertEndpoint">INSERT INTO bus_fortress_endpoint(id,fortress_asset_id,component_name,protocol,source_port,default_ip_id,enabled,source_status) VALUES(#{id},#{fortressAssetId},#{componentName},#{protocol},#{sourcePort},#{defaultIpId},#{enabled},'ACTIVE')</insert>
+  <update id="updateEndpoint">UPDATE bus_fortress_endpoint SET component_name=#{componentName},source_port=#{sourcePort},default_ip_id=#{defaultIpId},enabled=#{enabled} WHERE id=#{id} AND fortress_asset_id=#{fortressAssetId} AND protocol=#{protocol}</update>
+  <update id="updateEndpointPort">UPDATE bus_fortress_endpoint SET source_port=CASE WHEN override_port IS NULL THEN #{port} ELSE source_port END,override_port=CASE WHEN override_port IS NULL THEN NULL ELSE #{port} END WHERE id=#{id}</update>
+  <update id="replaceDefaultIp">UPDATE bus_fortress_endpoint SET default_ip_id=#{newId} WHERE fortress_asset_id=#{assetId} AND default_ip_id=#{oldId}</update>
+  <delete id="deleteAsset">DELETE FROM bus_fortress_asset WHERE id=#{id}</delete>
+  <delete id="deleteAssetEndpoints">DELETE FROM bus_fortress_endpoint WHERE fortress_asset_id=#{assetId}</delete>
+  <delete id="deleteIp">DELETE FROM bus_fortress_asset_ip WHERE id=#{id}</delete>
+  <delete id="deleteEndpoint">DELETE FROM bus_fortress_endpoint WHERE id=#{id}</delete>
+  <select id="lockEndpoint" resultType="string">SELECT id FROM bus_fortress_endpoint WHERE id=#{id} FOR UPDATE</select>
+  <select id="lockFirstEndpointAccount" resultType="string">SELECT id FROM bus_fortress_account WHERE fortress_endpoint_id=#{endpointId} LIMIT 1 FOR UPDATE</select>
+  <select id="countDefaultIpReferences" resultType="int">SELECT COUNT(*) FROM bus_fortress_endpoint WHERE default_ip_id=#{ipId}</select>
+</mapper>

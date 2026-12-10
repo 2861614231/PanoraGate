@@ -1,0 +1,166 @@
+# Rootful Linux Docker Compose. Run deploy/docker/init.sh before starting a NEW deployment.
+# PANORAGATE_DEPLOY_ROOT is a durable host directory outside the source tree; no secret values here.
+x-server-image: &server-image
+  image: panoragate-server:local
+  build:
+    context: .
+    dockerfile: deploy/docker/server.Dockerfile
+
+x-database-env: &database-env
+  PANORAGATE_DB_URL: "jdbc:mysql://mysql:3306/panoragate?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+  PANORAGATE_DB_USER: panoragate
+
+x-maintenance: &maintenance
+  <<: *server-image
+  profiles: [maintenance]
+  user: "0:0"
+  environment:
+    <<: *database-env
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - type: bind
+      source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/secrets
+      target: /deployment/secrets
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/data
+      target: /deployment/data
+      read_only: true
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/recordings
+      target: /deployment/recordings
+      read_only: true
+      bind: {create_host_path: false}
+
+services:
+  init-secrets:
+    <<: *server-image
+    profiles: [init]
+    user: "0:0"
+    command: [init-secrets]
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}
+        target: /deployment
+        bind: {create_host_path: false}
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: panoragate
+      MYSQL_USER: panoragate
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root-password
+      MYSQL_PASSWORD_FILE: /run/secrets/app-password
+    volumes:
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/data/mysql
+        target: /var/lib/mysql
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/secrets/mysql
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./sql
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /run/secrets/app-password)" mysql --protocol=TCP -h 127.0.0.1 -u panoragate -D panoragate -Nse "SELECT singleton_id FROM pg_credential_key_state WHERE singleton_id=1" 2>/dev/null | grep -qx 1']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  redis:
+    image: redis:7.4-bookworm
+    user: "10001:10001"
+    restart: unless-stopped
+    command: [redis-server, /run/secrets/redis.conf]
+    volumes:
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/data/redis
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/secrets/redis
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/password)" redis-cli --raw ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    <<: *server-image
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      <<: *database-env
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+      PANORAGATE_KEY_LOCK_FILE: /run/panoragate-key.lock
+      PANORAGATE_REDIS_HOST: redis
+      PANORAGATE_REDIS_DATABASE: "0"
+      PANORAGATE_STORAGE_PATH: /var/lib/panoragate/data
+      PANORAGATE_SSH_RECORDING_PATH: /var/lib/panoragate/recordings/ssh
+      PANORAGATE_DESKTOP_RECORDING_PATH: /var/lib/panoragate/recordings/desktop
+      PANORAGATE_WEB_ORIGINS: ${PANORAGATE_WEB_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}
+      PANORAGATE_SSH_NATIVE_ENABLED: "false"
+      PANORAGATE_RDP_ENABLED: ${PANORAGATE_RDP_ENABLED:-true}
+      PANORAGATE_VNC_ENABLED: ${PANORAGATE_VNC_ENABLED:-true}
+    volumes:
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/secrets/server
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/secrets/credential-key.lock
+        target: /run/panoragate-key.lock
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/data/platform
+        target: /var/lib/panoragate/data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/data/logs
+        target: /opt/panoragate-app/logs
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_DEPLOY_ROOT:-/opt/panoragate}/recordings
+        target: /var/lib/panoragate/recordings
+        bind: {create_host_path: false}
+
+  web:
+    image: panoragate-web:local
+    build:
+      context: .
+      dockerfile: deploy/docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on: [server]
+    ports:
+      - "${PANORAGATE_HTTP_BIND:-127.0.0.1}:${PANORAGATE_HTTP_PORT:-8088}:80"
+
+  rotate-credential-key:
+    <<: *maintenance
+    command: [rotate-credential-key]
+
+  rotate-token-secret:
+    <<: *maintenance
+    command: [rotate-token-secret]
+    network_mode: none

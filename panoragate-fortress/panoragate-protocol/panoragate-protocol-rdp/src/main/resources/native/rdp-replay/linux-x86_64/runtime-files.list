@@ -1,0 +1,7 @@
+panoragate-rdp-replay
+libfreerdp3.so.3
+libwinpr3.so.3
+libcrypto.so.3
+libssl.so.3
+libz.so.1
+legacy.so

@@ -1,0 +1,548 @@
+{
+  "fortress_rule_type": [
+    {
+      "dictSort": 10,
+      "dictLabel": "命令黑名单",
+      "dictValue": "COMMAND_BLACKLIST",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "命令白名单",
+      "dictValue": "COMMAND_WHITELIST",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "敏感命令审批",
+      "dictValue": "COMMAND_APPROVAL",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "登录审批",
+      "dictValue": "SESSION_APPROVAL",
+      "status": "0"
+    },
+    {
+      "dictSort": 50,
+      "dictLabel": "密码策略",
+      "dictValue": "PASS",
+      "status": "0"
+    },
+    {
+      "dictSort": 60,
+      "dictLabel": "日期限制",
+      "dictValue": "DATE",
+      "status": "0"
+    },
+    {
+      "dictSort": 70,
+      "dictLabel": "星期限制",
+      "dictValue": "CYCLE",
+      "status": "0"
+    },
+    {
+      "dictSort": 80,
+      "dictLabel": "时段限制",
+      "dictValue": "TIME",
+      "status": "0"
+    }
+  ],
+  "fortress_command_protocol": [
+    {
+      "dictSort": 10,
+      "dictLabel": "SSH",
+      "dictValue": "ssh",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "MySQL",
+      "dictValue": "mysql",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "PostgreSQL",
+      "dictValue": "postgresql",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "Redis",
+      "dictValue": "redis",
+      "status": "0"
+    }
+  ],
+  "fortress_rule_match_mode": [
+    {
+      "dictSort": 10,
+      "dictLabel": "包含匹配",
+      "dictValue": "contains",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "前缀匹配",
+      "dictValue": "prefix",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "正则匹配",
+      "dictValue": "regex",
+      "status": "0"
+    }
+  ],
+  "fortress_rule_weekday": [
+    {
+      "dictSort": 10,
+      "dictLabel": "周一",
+      "dictValue": "1",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "周二",
+      "dictValue": "2",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "周三",
+      "dictValue": "3",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "周四",
+      "dictValue": "4",
+      "status": "0"
+    },
+    {
+      "dictSort": 50,
+      "dictLabel": "周五",
+      "dictValue": "5",
+      "status": "0"
+    },
+    {
+      "dictSort": 60,
+      "dictLabel": "周六",
+      "dictValue": "6",
+      "status": "0"
+    },
+    {
+      "dictSort": 70,
+      "dictLabel": "周日",
+      "dictValue": "7",
+      "status": "0"
+    }
+  ],
+  "fortress_rule_timezone": [
+    {
+      "dictSort": 10,
+      "dictLabel": "Asia/Shanghai",
+      "dictValue": "Asia/Shanghai",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "UTC",
+      "dictValue": "UTC",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "Asia/Hong_Kong",
+      "dictValue": "Asia/Hong_Kong",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "Asia/Tokyo",
+      "dictValue": "Asia/Tokyo",
+      "status": "0"
+    },
+    {
+      "dictSort": 50,
+      "dictLabel": "Europe/London",
+      "dictValue": "Europe/London",
+      "status": "0"
+    },
+    {
+      "dictSort": 60,
+      "dictLabel": "America/New_York",
+      "dictValue": "America/New_York",
+      "status": "0"
+    }
+  ],
+  "fortress_rule_date_mode": [
+    {
+      "dictSort": 10,
+      "dictLabel": "禁止登录",
+      "dictValue": "deny",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "允许登录",
+      "dictValue": "allow",
+      "status": "0"
+    }
+  ],
+  "fortress_rule_special_char": [
+    {
+      "dictSort": 10,
+      "dictLabel": "!",
+      "dictValue": "!",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "@",
+      "dictValue": "@",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "#",
+      "dictValue": "#",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "$",
+      "dictValue": "$",
+      "status": "0"
+    },
+    {
+      "dictSort": 50,
+      "dictLabel": "%",
+      "dictValue": "%",
+      "status": "0"
+    },
+    {
+      "dictSort": 60,
+      "dictLabel": "^",
+      "dictValue": "^",
+      "status": "0"
+    },
+    {
+      "dictSort": 70,
+      "dictLabel": "&",
+      "dictValue": "&",
+      "status": "0"
+    },
+    {
+      "dictSort": 80,
+      "dictLabel": "*",
+      "dictValue": "*",
+      "status": "0"
+    },
+    {
+      "dictSort": 90,
+      "dictLabel": "(",
+      "dictValue": "(",
+      "status": "0"
+    },
+    {
+      "dictSort": 100,
+      "dictLabel": ")",
+      "dictValue": ")",
+      "status": "0"
+    },
+    {
+      "dictSort": 110,
+      "dictLabel": "-",
+      "dictValue": "-",
+      "status": "0"
+    },
+    {
+      "dictSort": 120,
+      "dictLabel": "_",
+      "dictValue": "_",
+      "status": "0"
+    },
+    {
+      "dictSort": 130,
+      "dictLabel": "=",
+      "dictValue": "=",
+      "status": "0"
+    },
+    {
+      "dictSort": 140,
+      "dictLabel": "+",
+      "dictValue": "+",
+      "status": "0"
+    },
+    {
+      "dictSort": 150,
+      "dictLabel": "[",
+      "dictValue": "[",
+      "status": "0"
+    },
+    {
+      "dictSort": 160,
+      "dictLabel": "]",
+      "dictValue": "]",
+      "status": "0"
+    },
+    {
+      "dictSort": 170,
+      "dictLabel": "{",
+      "dictValue": "{",
+      "status": "0"
+    },
+    {
+      "dictSort": 180,
+      "dictLabel": "}",
+      "dictValue": "}",
+      "status": "0"
+    },
+    {
+      "dictSort": 190,
+      "dictLabel": ";",
+      "dictValue": ";",
+      "status": "0"
+    },
+    {
+      "dictSort": 200,
+      "dictLabel": ":",
+      "dictValue": ":",
+      "status": "0"
+    },
+    {
+      "dictSort": 210,
+      "dictLabel": ",",
+      "dictValue": ",",
+      "status": "0"
+    },
+    {
+      "dictSort": 220,
+      "dictLabel": ".",
+      "dictValue": ".",
+      "status": "0"
+    },
+    {
+      "dictSort": 230,
+      "dictLabel": "?",
+      "dictValue": "?",
+      "status": "0"
+    },
+    {
+      "dictSort": 240,
+      "dictLabel": "/",
+      "dictValue": "/",
+      "status": "0"
+    },
+    {
+      "dictSort": 250,
+      "dictLabel": "~",
+      "dictValue": "~",
+      "status": "0"
+    }
+  ],
+  "fortress_command_ssh_common": [
+    {
+      "dictSort": 10,
+      "dictLabel": "ls",
+      "dictValue": "ls",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "pwd",
+      "dictValue": "pwd",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "whoami",
+      "dictValue": "whoami",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "df -h",
+      "dictValue": "df -h",
+      "status": "0"
+    },
+    {
+      "dictSort": 50,
+      "dictLabel": "uptime",
+      "dictValue": "uptime",
+      "status": "0"
+    }
+  ],
+  "fortress_command_ssh_danger": [
+    {
+      "dictSort": 10,
+      "dictLabel": "rm -rf",
+      "dictValue": "rm -rf",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "shutdown",
+      "dictValue": "shutdown",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "reboot",
+      "dictValue": "reboot",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "mkfs",
+      "dictValue": "mkfs",
+      "status": "0"
+    }
+  ],
+  "fortress_command_mysql_common": [
+    {
+      "dictSort": 10,
+      "dictLabel": "SELECT",
+      "dictValue": "SELECT",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "SHOW",
+      "dictValue": "SHOW",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "EXPLAIN",
+      "dictValue": "EXPLAIN",
+      "status": "0"
+    }
+  ],
+  "fortress_command_mysql_danger": [
+    {
+      "dictSort": 10,
+      "dictLabel": "DROP",
+      "dictValue": "DROP",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "TRUNCATE",
+      "dictValue": "TRUNCATE",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "DELETE",
+      "dictValue": "DELETE",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "GRANT",
+      "dictValue": "GRANT",
+      "status": "0"
+    }
+  ],
+  "fortress_command_postgresql_common": [
+    {
+      "dictSort": 10,
+      "dictLabel": "SELECT",
+      "dictValue": "SELECT",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "SHOW",
+      "dictValue": "SHOW",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "EXPLAIN",
+      "dictValue": "EXPLAIN",
+      "status": "0"
+    }
+  ],
+  "fortress_command_postgresql_danger": [
+    {
+      "dictSort": 10,
+      "dictLabel": "DROP",
+      "dictValue": "DROP",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "TRUNCATE",
+      "dictValue": "TRUNCATE",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "DELETE",
+      "dictValue": "DELETE",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "ALTER ROLE",
+      "dictValue": "ALTER ROLE",
+      "status": "0"
+    }
+  ],
+  "fortress_command_redis_common": [
+    {
+      "dictSort": 10,
+      "dictLabel": "GET",
+      "dictValue": "GET",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "MGET",
+      "dictValue": "MGET",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "INFO",
+      "dictValue": "INFO",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "TTL",
+      "dictValue": "TTL",
+      "status": "0"
+    }
+  ],
+  "fortress_command_redis_danger": [
+    {
+      "dictSort": 10,
+      "dictLabel": "FLUSHALL",
+      "dictValue": "FLUSHALL",
+      "status": "0"
+    },
+    {
+      "dictSort": 20,
+      "dictLabel": "FLUSHDB",
+      "dictValue": "FLUSHDB",
+      "status": "0"
+    },
+    {
+      "dictSort": 30,
+      "dictLabel": "SHUTDOWN",
+      "dictValue": "SHUTDOWN",
+      "status": "0"
+    },
+    {
+      "dictSort": 40,
+      "dictLabel": "CONFIG SET",
+      "dictValue": "CONFIG SET",
+      "status": "0"
+    }
+  ]
+}

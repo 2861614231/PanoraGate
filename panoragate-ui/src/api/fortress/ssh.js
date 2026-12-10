@@ -1,0 +1,18 @@
+import request from '@/utils/request'
+const root = '/fortress/ssh'
+export const sshTicket = data => request({ url: `${root}/tickets`, method: 'post', data, headers: { repeatSubmit: false } })
+export const hostKeys = id => request({ url: `${root}/endpoints/${id}/host-keys` })
+export const saveHostKey = (id, data) => request({ url: `${root}/endpoints/${id}/host-keys`, method: 'put', data })
+export const deleteHostKey = (id, ipId) => request({ url: `${root}/endpoints/${id}/host-keys/${ipId}`, method: 'delete' })
+export const sshPolicy = id => request({ url: `${root}/endpoints/${id}/policy` })
+export const saveSshPolicy = (id, data) => request({ url: `${root}/endpoints/${id}/policy`, method: 'put', data })
+export const requestApproval = data => request({ url: `${root}/my/approvals`, method: 'post', data })
+export const myApprovals = () => request({ url: `${root}/my/approvals` })
+export const sshApprovals = () => request({ url: `${root}/approvals` })
+export const decideApproval = (id, approved, reason) => request({ url: `${root}/approvals/${id}/decision`, method: 'post', data: { approved, reason } })
+export const cancelApproval = id => request({ url: `${root}/my/approvals/${id}`, method: 'delete' })
+export const sshSessions = () => request({ url: `${root}/sessions` })
+export const sshEvents = (id, afterId = 0, groupCommands = false) => request({ url: `${root}/sessions/${id}/events`, params: { afterId, groupCommands } })
+export const sshRecording = id => request({ url: `${root}/sessions/${id}/recording`, responseType: 'blob', timeout: 60000 })
+export const closeSsh = id => request({ url: `${root}/sessions/${id}/close`, method: 'post' })
+export const sshStorage = () => request({ url: `${root}/storage` })

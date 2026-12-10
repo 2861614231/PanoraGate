@@ -1,0 +1,15 @@
+import request from '@/utils/request'
+const root = '/fortress/desktop'
+export const desktopTicket = data => request({ url: `${root}/tickets`, method: 'post', data, headers: { repeatSubmit: false } })
+export const desktopCapabilities = () => request({ url: `${root}/capabilities` })
+export const desktopPolicy = id => request({ url: `${root}/endpoints/${id}/policy` })
+export const saveDesktopPolicy = (id, data) => request({ url: `${root}/endpoints/${id}/policy`, method: 'put', data })
+export const requestApproval = data => request({ url: `${root}/my/approvals`, method: 'post', data })
+export const myApprovals = () => request({ url: `${root}/my/approvals` })
+export const desktopApprovals = () => request({ url: `${root}/approvals` })
+export const decideApproval = (id, approved, reason) => request({ url: `${root}/approvals/${id}/decision`, method: 'post', data: { approved, reason } })
+export const cancelApproval = id => request({ url: `${root}/my/approvals/${id}`, method: 'delete' })
+export const desktopSessions = () => request({ url: `${root}/sessions` })
+export const desktopEvents = (id, afterId = 0) => request({ url: `${root}/sessions/${id}/events`, params: { afterId } })
+export const closeDesktop = id => request({ url: `${root}/sessions/${id}/close`, method: 'post' })
+export const desktopRecording = id => request({ url: `${root}/sessions/${id}/recording`, responseType: 'blob', timeout: 120000 })
