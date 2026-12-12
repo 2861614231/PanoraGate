@@ -1,0 +1,21 @@
+# Design contract ONLY. Not a community service, not an auto-loaded Compose file.
+# A future independent distribution must supply its own image, auth and gateway routes.
+# Resolve against the repository root: -f compose.yml -f deploy/docker/extensions/compose.proxy.example.yml
+services:
+  web:
+    networks: [app-inlet]
+  server:
+    networks: [app-control]
+  app-proxy:
+    image: ${PANORAGATE_PROXY_IMAGE:?Application proxy is not included in the community distribution}
+    networks: [app-inlet, app-control, app-egress]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    cap_drop: [ALL]
+    # No public ports, database network, shared credentials, host paths or Docker socket.
+networks:
+  app-inlet:
+    internal: true
+  app-control:
+    internal: true
+  app-egress: {}

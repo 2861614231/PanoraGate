@@ -1,149 +1,129 @@
-# PanoraGate · 全景御维
+<p align="center">
+  <img src="panoragate-ui/src/assets/logo/panoragate.svg" alt="PanoraGate 标志" width="64" height="64">
+</p>
 
-面向资产运维、特权访问控制与操作审计的堡垒机。通过浏览器连接服务器、数据库和远程桌面，统一管理访问权限、审批与操作记录。
+<h1 align="center">PanoraGate · 全景御维</h1>
 
-**免费版公开当前版本源码，仅供非商业使用。企业内部实际运维、客户交付和收费服务等商业用途需要另行取得商业授权。**
+<p align="center"><strong>面向服务器、数据库和远程桌面的网页堡垒机</strong></p>
 
-[免费版预览][preview-free] · [付费版预览][preview-paid] · [版本对比](#版本对比) · [本地启动](#本地启动)
+<p align="center">
+  <a href="#核心功能">核心功能</a> · <a href="#产品预览">产品预览</a> · <a href="#docker-部署">Docker 部署</a> · <a href="#版本对比">版本对比</a> · <a href="#文档导航">文档导航</a>
+</p>
 
-## 版本对比
+运维人员从「我的资产」或「运维终端」打开已授权的连接，无需为每种协议单独安装客户端。管理员可以统一管理资产和托管账号，设置哪些人、在什么时段、用哪个账号访问目标，并在事后查询会话和操作记录。
 
-| 功能 | 免费版（非商用） | 商业版（付费） |
-|---|---|---|
-| 商业使用 | 不允许，企业内部实际运维也不例外 | 按商业授权约定使用 |
-| 资产与权限 | 资产、IP、入口、角色、资源授权，支持凭据托管和代连 | 包含 |
-| SSH 运维 | 网页终端 | 包含 |
-| 数据库运维 | MySQL、PostgreSQL、Redis（单机）网页控制台 | 含网页控制台；原生数据库客户端代理按交付范围提供 |
-| 远程桌面 | RDP、VNC 网页桌面 | 包含 |
-| 访问策略与审批 | 登录时段、命令黑白名单、登录审批、敏感命令审批 | 包含 |
-| 审计与回放 | 会话与命令审计；支持 SSH 和桌面录像回放 | 含基础审计；集中报表、告警联动按交付范围提供 |
-| Web 应用访问 | 不含 | 云浏览器、应用代理与凭据代填 |
-| 目标账号改密 | 不含；保留密码强度策略 | 远程改密、定时批量改密与改密脚本库 |
-| 定制交付 | 不含 | 按项目提供协议、应用适配与部署支持 |
+## 核心功能
 
-商业版包含免费版基础功能。表中的商业扩展是版本范围，不代表全部已开放；具体以演示和交付清单为准。详见[功能与版本计划](docs/FEATURES.md)。
+- **资产与凭据**：集中管理资产、IP、协议入口和托管账号，按角色授权到具体入口、IP 和账号。托管凭据加密保存，由平台代连。
+- **SSH 网页终端**：从浏览器登录服务器并执行命令，支持命令审计、终端录像回放和单独授权的 Web SFTP。见 [SSH 运维](docs/SSH.md)。
+- **数据库网页控制台**：通过浏览器操作 MySQL、PostgreSQL 和单机 Redis，查看查询或命令结果。见[数据库运维](docs/DATABASE.md)。
+- **RDP / VNC 网页桌面**：在浏览器里使用键盘和鼠标操作远程桌面，支持桌面会话审计与录像回放。见[桌面运维](docs/DESKTOP.md)。
+- **访问策略与审批**：设置允许登录的日期和时段，按角色与目标配置单次或时段登录审批；SSH 和数据库可配置命令黑白名单与敏感命令审批。
+- **审计与回放**：统一查询各协议的会话与操作记录，回放 SSH 终端、数据库命令与结果、远程桌面录像。
 
 ## 产品预览
 
-### 免费版预览
+以下为免费版使用示例数据的界面截图；在线演示地址暂未公布。
 
-在线演示地址暂未公布。下面是使用示例数据的「我的资产」界面，也可以查看[更多界面截图](docs/UI-STYLE.md#预览)。
+### 我的资产
 
-![免费版「我的资产」：SSH、数据库、RDP 与 VNC 连接入口](docs/images/ui-workbench.png)
+从统一入口查看授权资产和可用账号，发起 SSH、数据库、RDP 或 VNC 连接。
 
-### 付费版预览
+![我的资产：左侧主机分组和 SSH、数据库、RDP、VNC 连接卡片](docs/images/ui-workbench.png)
 
-在线演示地址暂未公布。可先看[商业扩展功能](docs/FEATURES.md#商业扩展)，了解原生数据库客户端接入、云浏览器和批量改密等场景。
+<details>
+<summary>查看登录审批与会话审计</summary>
 
-## 当前版本与限制
+**登录审批**：按协议查看申请和处理状态。
 
-当前版本为 **0.1.0-SNAPSHOT**。采用 RuoYi 单体后台、Spring Boot **4.1.2**、JDK **21**、Vue 3；后端按 Maven 模块组织，最终打包为一个服务。
+![登录审批：我发起的申请及状态、协议筛选](docs/images/ui-unified-approvals.png)
 
-- **SSH**：「我的资产」只提供网页连接，不提供原生 SSH 客户端入口。当前目标 SSH 连接跳过主机指纹校验，登记指纹不会影响连接准入；请在隔离环境中体验。见 [SSH 操作说明](docs/SSH.md)。
-- **数据库**：MySQL、PostgreSQL、Redis 单机网页运维带登录审批、入口策略、持续授权和审计。协议能力及兼容性见[数据库网页运维](docs/DATABASE.md)。
-- **远程桌面**：RDP 使用 FreeRDP JNI，VNC 使用 Java RFB。支持凭据代连、登录审批、键鼠和回放；不提供剪贴板、文本注入或文件交换。真实目标与生产部署仍需验收，见[桌面运维](docs/DESKTOP.md)。
-- **密码管理**：免费版不提供目标账号改密或平台账号密码修改与重置。创建用户可设置初始密码；更新托管凭据只修改 PanoraGate 内保存的值，不修改远端密码。
-- **存储**：使用 MySQL、Redis 和本地持久化目录，不要求 ClickHouse 或 MinIO。已提供磁盘容量保护、默认关闭的到期录像清理和离线备份恢复工具；真实 MySQL 恢复演练待做，旧 ClickHouse 审计与录像未导入。详见[存储与备份](docs/STORAGE.md)。
+**会话审计**：按协议筛选运维会话，查看详情及可用的回放。
 
-## 当前包含
+![会话审计：各协议的会话状态、命令审计和录像回放入口](docs/images/ui-unified-audit.png)
 
-根 POM 直接聚合启动与平台模块。[panoragate-fortress](panoragate-fortress/pom.xml) 聚合堡垒机业务和支撑模块，[panoragate-protocol](panoragate-fortress/panoragate-protocol/pom.xml) 在其下聚合 SSH、数据库、RDP 和 VNC 实现。
+</details>
 
-| 模块 | 职责 |
+## 文档导航
+
+| 我要做什么 | 从这里开始 |
 |---|---|
-| panoragate-server | 唯一启动入口、平台 Controller、首次管理员初始化 |
-| panoragate-framework | Spring Security、Token、数据源、平台基础配置 |
-| panoragate-system | 若依用户、角色、菜单、组织、字典、参数与日志服务 |
-| panoragate-common | 平台基础类型与公共工具 |
-| [panoragate-core](panoragate-fortress/panoragate-core/) | 独立资产、入口、IP、账号加密、堡垒机角色与资源授权、单次凭据执行上下文 |
-| [panoragate-domain](panoragate-fortress/panoragate-domain/) | 已迁入的堡垒机实体、DTO、枚举及资产 DTO |
-| [panoragate-spi](panoragate-fortress/panoragate-spi/) | 已迁入的授权、审计、审批、录像及运行时契约 |
-| [panoragate-protocol-ssh](panoragate-fortress/panoragate-protocol/panoragate-protocol-ssh/) | Apache MINA SSHD 2.20.1、VT 回显确认、SSH PTY 与命令审计 |
-| [panoragate-protocol-database](panoragate-fortress/panoragate-protocol/panoragate-protocol-database/) | MySQL / PostgreSQL JDBC 与受限 RESP2 Redis 单机网页连接器 |
-| [panoragate-protocol-rdp](panoragate-fortress/panoragate-protocol/panoragate-protocol-rdp/) | FreeRDP JNI、桌面帧与键鼠协议运行时 |
-| [panoragate-protocol-vnc](panoragate-fortress/panoragate-protocol/panoragate-protocol-vnc/) | Java RFB、VNC 密码认证与桌面会话运行时 |
-| [panoragate-media](panoragate-fortress/panoragate-media/) | 会话独立 H.264 / WebRTC 媒体 JVM 与 MP4 录像 |
-| [panoragate-native-audit](panoragate-fortress/panoragate-native-audit/) | RDP / VNC 原生审计记录与录像编码 |
-| [panoragate-net](panoragate-fortress/panoragate-net/) | 已迁入的 PROXY protocol v1/v2 工具 |
-| panoragate-ui | Vue 3 管理界面与品牌首页 |
+| 安装或迁移服务 | [Docker 部署与密钥轮换](docs/DOCKER.md) · [已有库升级与迁移清单](docs/OPERATIONS.md#数据库初始化与追加升级) |
+| 配置第一台主机 | [资产、账号和资源授权](docs/OPERATIONS.md#首次配置与使用) · [审批、规则与字典](docs/ACCESS.md) |
+| 连接目标、传输文件 | [SSH 与 Web SFTP](docs/SSH.md) · [数据库控制台](docs/DATABASE.md) · [RDP 与 VNC](docs/DESKTOP.md) |
+| 管理审计与备份 | [容量、保留和隔离恢复](docs/STORAGE.md) |
+| 参与开发或验收 | [本地启动与测试](docs/DEVELOPMENT.md) · [模块架构](docs/ARCHITECTURE.md) · [界面规范](docs/UI-STYLE.md) |
 
-平台代码暂保留 `com.ruoyi` 包名，堡垒机代码使用 `com.panoragate`。不依赖 Nacos、Sentinel、Feign 或独立网关。业务模块通过本地接口调用。
+## Docker 部署
 
-## Docker 部署（推荐）
+**本地制作安装包**：[社区版打包指南](release/README.md) · [安装、启停与备份](release/templates/README.md) · [更新记录](CHANGELOG.md)。有离线包的用户解压后执行 `bash verify.sh` 和 `sudo bash install.sh`，不用再走下面的源码构建流程。仓库中的脚本不会自动推送镜像或发布 GitHub Release。
 
-在 Linux Docker Compose 宿主机的源码目录执行首次初始化（默认使用宿主机 `/opt/panoragate`，需要部署管理员权限）：
+免费版默认运行四个容器：`web`（Nginx + Vue）、`server`（Java）、`mysql` 和 `redis`。仅网页入口发布端口，可对接外层 HTTPS 网关，也可[直接由网页容器提供 HTTPS](docs/DOCKER.md#免费版入口和网络)。见[网络拓扑](docs/ARCHITECTURE.md#免费版容器拓扑)。
+
+以下命令仅适用于 Linux 宿主机上的全新部署。已有数据请按[升级清单](docs/OPERATIONS.md#数据库初始化与追加升级)操作。
+
+RDP/VNC 默认启用，但本仓库不分发完整的预编译桌面运行时。构建镜像前请[准备原生构件](docs/DESKTOP.md#原生构件与验收)，或在 Compose 环境中将 `PANORAGATE_RDP_ENABLED` 和 `PANORAGATE_VNC_ENABLED` 设为 `false`。
+
+在源码根目录初始化部署目录，生成独立密钥和初始管理员密码：
 
 ```sh
 sudo sh deploy/docker/init.sh
 ```
 
-初始化只生成一次独立密钥和初始管理员密码。完成独立主密钥备份后再启动：
+按[部署文档](docs/DOCKER.md)独立备份主密钥后，再构建并启动：
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build --wait --wait-timeout 240
 ```
 
-默认网页为 `http://127.0.0.1:8088`，数据库、Redis 和后端端口不向宿主机发布。密钥保存在部署目录 `secrets/`，后端只读挂载，不进入镜像、环境变量或数据库。生产访问需配置 HTTPS 和实际允许的网页 Origin。已有库恢复或迁移、密钥丢失及手动轮换请参阅 [Docker 部署与密钥管理](docs/DOCKER.md)；**不得对已有数据直接生成新主密钥**。Linux 容器及真实协议运行仍需目标环境验收。
+默认通过 `http://127.0.0.1:8088` 访问网页，MySQL、Redis 和后端端口不对宿主机开放。对外访问需配置 HTTPS 和实际允许的网页 Origin。**已有数据不得用新主密钥重新初始化。** 恢复、升级和密钥轮换见 [Docker 部署与密钥管理](docs/DOCKER.md)。
 
-## 本地启动
+首次登录使用 `admin` 和初始化生成的密码，读取方式见[首次安装](docs/DOCKER.md#2-首次安装仅新部署)。随后按[首次配置](docs/OPERATIONS.md#首次配置与使用)添加资产并授权。**管理员也需要显式资源授权才能连接目标。**
 
-源码中的 `application.yml` 与 `application-druid.yml` 仅包含公开默认值，从外部配置读取敏感参数。本机开发可从项目根目录使用被 Git 和 Docker 构建排除的 `config/application.yml`、`config/application-druid.yml`，或通过受保护的进程环境注入密钥。请勿将本机密钥复制回 `src/main/resources`。
+## 版本对比
 
-准备 JDK 21、Maven 3.9、Node.js 22 或更高版本，以及独立的 MySQL 8 数据库和 Redis 实例。构建验收使用 Node.js 24。
+免费版公开源码，自研部分按 [PolyForm Noncommercial 1.0.0](LICENSE) 授权；商用须另行取得[商业授权](COMMERCIAL-LICENSE.md)。商业版包含免费版基础功能，扩展功能以实际交付清单为准。
 
-1. 新建空数据库 `panoragate`，字符集 `utf8mb4`，为其建立独立数据库账号。使用 MySQL 客户端（`--default-character-set=utf8mb4`）按文件名顺序导入 `sql/V001__platform.sql` 至 `sql/V031__schema_comments.sql`，各执行一次。已有环境先备份，在停写窗口按顺序补齐迁移；V031 仅补齐表和字段注释。V023 删除旧协议事件表，不迁移旧审计事件，不删除会话或录像。应用不会自动执行 SQL；MySQL DDL 失败后先核对已完成的语句。升级登录审批参见 [登录审批](docs/LOGIN-APPROVALS.md)。
-2. 按 `.env.example` 设置进程环境变量。Spring 不会自动加载该示例文件。至少设置 `PANORAGATE_DB_PASSWORD`、`PANORAGATE_TOKEN_SECRET`、`PANORAGATE_CREDENTIAL_MASTER_KEY`；首次启动另设 `PANORAGATE_BOOTSTRAP_ADMIN_PASSWORD`。
-3. 新部署建议生成 64 个随机字节并 Base64 编码作为 `PANORAGATE_TOKEN_SECRET`；已有签名密钥仍兼容。首次管理员密码至少 12 个字符，UTF-8 编码最多 72 字节。初始管理员账号为 `admin`，没有内置通用密码；首次成功设置后可移除初始化密码环境变量，后续启动不会重置已有密码。
-4. 从工程根目录执行：
+| 功能 | 免费版（非商用） | 商业版（付费） |
+|---|:---:|:---:|
+| 资产管理、角色授权与凭据代连 | ✅ | ✅ |
+| SSH 网页终端 | ✅ | ✅ |
+| Web SFTP（终端内嵌或独立文件会话） | ✅ | ✅ |
+| SSH 客户端（如 Xshell）终端 | ❌ | ✅ |
+| 数据库网页控制台（MySQL / PostgreSQL / 单机 Redis） | ✅ | ✅ |
+| RDP / VNC 网页桌面 | ✅ | ✅ |
+| RDP / VNC 客户端桌面 | ❌ | ✅ |
+| 登录时段与审批、SSH / 数据库命令管控 | ✅ | ✅ |
+| 会话与命令审计、SSH / 桌面录像及数据库事件回放 | ✅ | ✅ |
+| Docker 部署与离线备份恢复 | ✅ | ✅ |
+| 跨入口托管账号共享 | ❌ | ✅ |
+| 原生数据库客户端代理 | ❌ | ✅ |
+| Web 应用访问（云浏览器、应用代理与凭据代填） | ❌ | ✅ |
+| 目标账号远程改密与定时批量改密 | ❌ | ✅ |
+| 集中审计报表与告警联动 | ❌ | ✅ |
+| 协议、应用定制与部署支持 | ❌ | ✅ |
 
-```powershell
-mvn verify
-java -jar panoragate-server/target/panoragate-server.jar
-```
+LDAP、RADIUS、集群路由和故障接管属于规划项，不是本仓库的交付能力。免费版网页不提供原生 SSH 凭据签发入口，保留的服务端监听默认关闭。
 
-服务默认监听 `8080`。开发前端在另一终端执行：
+## 技术栈与功能边界
 
-```powershell
-cd panoragate-ui
-npm ci
-npm run dev
-```
+源码开发版本为 `0.1.0-SNAPSHOT`，本地发行版以 [VERSION](VERSION) 为准。后端采用 JDK 21、Spring Boot 4.1.2，按 Maven 模块组织并打包为一个服务；前端采用 Vue 3 和 Element Plus。业务数据与审计索引使用 MySQL，登录态等缓存使用 Redis，录像存放于本地持久化目录。见[架构说明](docs/ARCHITECTURE.md)。
 
-开发页面为 `http://127.0.0.1:5173`，`/dev-api` 自动代理到后端 `8080`。若修改后端端口，也需调整 `panoragate-ui/vite.config.js` 的代理地址。登录后可访问 `/panoragate/info` 核对产品信息；该接口需要有效 Token。
-
-生产前端使用 `npm run build:prod`，产物为 `panoragate-ui/dist`。`deploy/nginx.conf.example` 演示如何把 `/prod-api/` 转发到后端；部署时填写实际静态文件目录并配置站点 HTTPS。JAR 和前端产物可从源码重新构建。
-
-首次配置凭据主密钥时，可在 PowerShell 7 执行下述命令生成 16 个随机字节的 Base64 编码；将生成的环境值持久化到受保护的部署配置并单独备份。**这条命令只用于首次生成，不能放进每次启动脚本。**
-
-```powershell
-$env:PANORAGATE_CREDENTIAL_MASTER_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(16))
-```
-
-账号密码与参数采用 SM4-GCM 认证加密，每个账号使用独立数据密钥，数据密钥由主密钥包裹。主密钥缺失、格式不符或与 V030 数据库密钥校验记录不匹配时服务启动失败；单个凭据密文损坏时拒绝使用，不回退到旧密钥、明文或密文本身。Docker 提供离线手动主密钥与 Token 密钥轮换，旧版固定密钥或明文转换不支持。详见 [Docker 部署与密钥管理](docs/DOCKER.md)。
-
-SSH 首次使用时，在“资产管理 / 编辑 / 主机信息”添加 SSH 协议，在“账号配置 / SSH”添加密码账号，然后分配资源授权。完成后可从“我的资产 / 查看可用账号”建立网页连接。规则组在角色管理中绑定。目标密码只在服务端用于 SSH 认证。生产环境设置 `PANORAGATE_WEB_ORIGINS` 为实际网页 Origin，录像存放于 `PANORAGATE_SSH_RECORDING_PATH`，默认 `./recordings/ssh`，必须在平台文件目录和 nginx 静态根目录之外。详见 [SSH 操作说明](docs/SSH.md)。
-
-## 继续开发
-
-- [Docker 部署与密钥管理](docs/DOCKER.md)
-- [架构与进程边界](docs/ARCHITECTURE.md)
-- [免费版与商业版功能计划](docs/FEATURES.md)
-- [已迁入范围及下一步迁移顺序](docs/MIGRATION.md)
-- [构建验收记录与限制](docs/VALIDATION.md)
-- [资产授权、升级与凭据备份说明](docs/OPERATIONS.md)
-- [规则选项与命令模板字典维护](docs/RULE-DICTIONARIES.md)
-- [资产系统类型字典维护](docs/ASSET-DICTIONARIES.md)
-- [堡垒机菜单分组与旧链接兼容](docs/MENUS.md)
-- [RDP/VNC、媒体进程与录像](docs/DESKTOP.md)
-- [录像容量、保留策略与离线备份恢复](docs/STORAGE.md)
-- [上游来源与许可说明](docs/UPSTREAM.md)
+- **SSH**：支持网页终端内嵌文件面板和不启动 Shell 的独立 [Web SFTP](docs/SSH.md#web-sftp)。文件权限默认关闭，使用前需登记可信主机指纹并单独授权；不支持原生 SFTP 客户端。
+- **远程桌面**：RDP/VNC 支持按账号授权的双向文本剪贴板；RDP 使用临时交换盘，VNC 使用同一资产 IP 单独授权的 Web SFTP。见[网页桌面配置](docs/DESKTOP.md)。
+- **密码管理**：免费版可设置平台用户初始密码、维护托管凭据，不提供平台用户改密或重置，也不会修改目标账号的实际密码。
+- **存储与恢复**：提供录像容量保护和离线备份恢复工具；到期录像清理默认关闭，真实 MySQL 恢复仍需验收。见[存储与备份](docs/STORAGE.md)。
 
 ## 使用与许可
 
-免费版仅供非商业使用。商业授权针对 PanoraGate 自研部分，不改变任何第三方组件已有的许可。
+PanoraGate 自研部分采用 **[PolyForm Noncommercial 1.0.0](LICENSE)**，源码公开。个人非商业用途及许可证列明的机构用途可按协议使用；企业内部业务运维、客户交付和收费服务等商业用途须另行取得[商业授权](COMMERCIAL-LICENSE.md)。
 
-根目录与前端的 [LICENSE](LICENSE) 和[前端 LICENSE](panoragate-ui/LICENSE) 保留 RuoYi 的 MIT 许可。PanoraGate 自研部分的正式发布条款需在公开分发前确认。本说明不替代许可证；发布源码、JAR 或 Docker 镜像前请核对随包组件的许可和再分发材料，见[上游来源与许可说明](docs/UPSTREAM.md)。
+向他人提供受该协议约束的代码时，须随附协议全文（或官方链接），以及 `LICENSE` 中以 `Required Notice:` 开头的声明。
 
-<!-- 在线演示就绪后，将以下链接目标替换为对应的 HTTPS 地址，并更新预览说明。 -->
-[preview-free]: #免费版预览
-[preview-paid]: #付费版预览
+第三方代码沿用各自的许可证，不受 PanoraGate 自研部分的非商业限制。
+
+### 第三方来源与声明
+
+- 平台基于 RuoYi-Vue 和 RuoYi-Vue3，保留[若依 MIT 声明](LICENSES/RuoYi-MIT.txt)。
+- 终端与浏览器组件：[Termux 许可与 NOTICE](panoragate-fortress/panoragate-protocol/panoragate-protocol-ssh/src/main/resources/META-INF/third-party/termux/) · [pako 许可](panoragate-ui/src/utils/vendor/pako.LICENSE)。
+- 桌面模块：[来源文件摘要](docs/desktop-upstream-manifest.json) · [RDP 构建](panoragate-fortress/panoragate-protocol/panoragate-protocol-rdp/README.md) · [原生录像与依赖](panoragate-fortress/panoragate-native-audit/README.md)。摘要记录迁入时的文件，不是发行包清单。分发前需按实际打包的 FreeRDP、FFmpeg / libx264 等构件核对许可证、NOTICE、构建选项及对应源码。

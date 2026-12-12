@@ -3,7 +3,12 @@
     :preferences="preferences" :active="active" :label-actions="labelActions"
     @credentials-sent="$emit('credentials-sent')" @shortcut="$emit('shortcut', $event)" />
   <div v-else-if="family === 'desktop'" class="asset-client desktop-client">
-    <DesktopConsole :connection="connection" :active="active" @credentials-sent="$emit('credentials-sent')" />
+    <DesktopConsole :ref="register" :connection="connection" :active="active" :files="files"
+      @credentials-sent="$emit('credentials-sent')" @open-files="$emit('open-files')" @close-files="$emit('close-files')">
+      <template #files="{ visible, register: bindFiles }">
+        <SshConsole v-show="visible" :ref="bindFiles" :connection="files" :preferences="preferences" :active="active && visible" @credentials-sent="$emit('files-sent')" />
+      </template>
+    </DesktopConsole>
   </div>
   <DatabaseConsole v-else-if="family === 'database'" :connection="connection" :address="address"
     :preferences="preferences" :active="active" :label-actions="labelActions"
@@ -18,8 +23,8 @@ import DatabaseConsole from './DatabaseConsole.vue'
 import { connectionFamily } from '../targets/connectionProtocol.js'
 
 const props = defineProps({ connection: { type: Object, required: true }, address: String,
-  preferences: { type: Object, required: true }, active: Boolean, labelActions: Boolean, register: Function })
-defineEmits(['credentials-sent', 'shortcut'])
+  preferences: { type: Object, required: true }, active: Boolean, labelActions: Boolean, register: Function, files: Object })
+defineEmits(['credentials-sent', 'shortcut', 'open-files', 'close-files', 'files-sent'])
 const family = computed(() => connectionFamily(props.connection.protocol))
 </script>
 

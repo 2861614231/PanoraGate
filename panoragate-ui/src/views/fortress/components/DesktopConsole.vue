@@ -5,19 +5,48 @@
       <span v-if="accountName" class="desktop-account" :title="accountName">{{ manualLogin ? '手动账号' : '授权账号' }}：{{ accountName }}</span>
       <span v-else-if="manualLogin" class="desktop-account">手动认证</span>
       <span class="session-id" :title="sessionId">{{ sessionId }}</span>
+      <el-button v-if="ready && (cap.clipboardUploadEnabled || cap.clipboardDownloadEnabled)" size="small" :type="panel === 'clipboard' ? 'primary' : 'default'" @click="togglePanel('clipboard')">
+        剪贴板{{ unread ? ' · 新内容' : '' }}
+      </el-button>
+      <el-button v-if="ready" size="small" :type="panel === 'files' ? 'primary' : 'default'" @click="openFiles">文件传输</el-button>
       <el-button v-if="fullscreenAvailable" size="small" :disabled="(!ready && !fullscreen) || fullscreenPending" @click="toggleFullscreen">
         {{ fullscreen ? '退出全屏' : '全屏' }}
       </el-button>
       <el-button size="small" :disabled="!ready" @click="secureAttention">Ctrl+Alt+Delete</el-button>
-      <el-button size="small" :disabled="closed" @click="stop">断开连接</el-button>
+      <el-button size="small" :disabled="closed" @click="disconnect">断开连接</el-button>
     </div>
     <p v-if="fullscreenError && !closed" class="desktop-notice" role="status">{{ fullscreenError }}</p>
-    <div v-if="!closed" class="desktop-viewport">
-      <div ref="surface" class="desktop-surface" :style="surfaceStyle" tabindex="0" @contextmenu.prevent @mousedown.prevent="pointer($event, 'down')" @mouseup="pointer($event, 'up')" @mousemove="move" @pointercancel="releaseInput" @wheel.prevent="wheel" @keydown.prevent="key($event, 'down')" @keyup.prevent="key($event, 'up')" @blur="releaseInput">
+    <div v-if="!closed" class="desktop-body">
+      <aside v-show="panel" class="exchange-panel" aria-label="桌面交换面板">
+        <div class="exchange-title"><b>{{ panel === 'clipboard' ? '文本剪贴板' : cap.fileTransferEnabled ? 'RDP 文件传输' : 'SFTP 文件传输' }}</b>
+          <el-button v-if="panel === 'files' && files" link @click="closeFiles">断开文件会话</el-button>
+          <el-button link aria-label="收起交换面板" @click="togglePanel(panel)">收起</el-button>
+        </div>
+        <div v-show="panel === 'clipboard'" class="clipboard-panel">
+          <template v-if="cap.clipboardUploadEnabled">
+            <label>本机 → 远程桌面</label>
+            <textarea v-model="localText" aria-label="本机文本" :maxlength="cap.clipboardMaxChars" placeholder="在此粘贴本机文本" spellcheck="false" />
+            <div><el-button size="small" :disabled="!localText" @click="sendClipboard(localText, false)">发送到剪贴板</el-button>
+              <el-button type="primary" size="small" :disabled="!localText" @click="sendClipboard(localText, true)">粘贴到远程</el-button></div>
+          </template>
+          <template v-if="cap.clipboardDownloadEnabled">
+            <label>远程桌面 → 本机</label>
+            <textarea readonly :value="remoteText" aria-label="远程文本" placeholder="在远程桌面复制文本后显示在这里" spellcheck="false" @focus="$event.target.select()" />
+            <div><el-button type="primary" size="small" :disabled="!remoteText" @click="copyLocal()">复制到本机</el-button>
+              <el-button size="small" @click="clearClipboard">清空面板</el-button></div>
+          </template>
+          <p role="status">{{ clipboardStatus || `仅支持文本，最多 ${cap.clipboardMaxChars} 个字符。聚焦桌面时可使用 Ctrl+C / Ctrl+V。` }}</p>
+        </div>
+        <RdpDrive v-if="driveMounted && ready" v-show="panel === 'files'" ref="drivePanel" :cap="cap" :session-id="sessionId" />
+        <slot v-if="files && ready" name="files" :visible="panel === 'files'" :register="registerFiles" />
+      </aside>
+      <div class="desktop-viewport">
+      <div ref="surface" class="desktop-surface" :style="surfaceStyle" tabindex="0" @contextmenu.prevent @mousedown.prevent="pointer($event, 'down')" @mouseup="pointer($event, 'up')" @mousemove="move" @pointercancel="releaseInput" @wheel.prevent="wheel" @keydown="keydown" @paste.prevent="pasteLocal" @keyup.prevent="key($event, 'up')" @blur="releaseInput">
         <canvas :key="canvasGeneration" ref="canvas" class="desktop-frame" width="1280" height="720" />
         <canvas ref="cursorCanvas" class="desktop-cursor" aria-hidden="true" hidden />
         <div class="watermark">PanoraGate · 全景御维<br />{{ sessionId }}</div>
       </div>
+    </div>
     </div>
     <div v-else class="desktop-ended">
       <strong role="status">{{ status }}</strong>
@@ -27,9 +56,10 @@
   </div>
 </template>
 <script setup>
+import RdpDrive from './RdpDrive.vue'
 import { desktopTicket } from '@/api/fortress/desktop'
-const props = defineProps({ connection: { type: Object, required: true }, active: { type: Boolean, default: true } })
-const emit = defineEmits(['credentials-sent'])
+const props = defineProps({ connection: { type: Object, required: true }, active: { type: Boolean, default: true }, files: Object })
+const emit = defineEmits(['credentials-sent', 'open-files', 'close-files'])
 const isRdp = props.connection.protocol === 'rdp'
 const canvasGeneration = ref(0), cursorCanvas = ref(), size = shallowRef({ width: 1280, height: 720 })
 const surfaceStyle = computed(() => {
@@ -45,6 +75,74 @@ const closed = ref(false)
 const consoleRoot = ref(), fullscreenAvailable = ref(false), fullscreen = ref(false), fullscreenPending = ref(false), fullscreenError = ref('')
 let socket, decoder, disposed = false, heartbeat, disconnectRequested = false, width = 1280, height = 720, lastMove = 0, pressedButtons = 0
 let lastPoint = { x: 0, y: 0 }
+const cap = shallowRef({}), panel = ref(''), fileConsole = ref(), drivePanel = ref(), driveMounted = ref(false)
+const remoteText = ref(''), localText = ref(''), clipboardStatus = ref(''), unread = ref(false)
+let copyUntil = 0
+function togglePanel(name) {
+  panel.value = panel.value === name ? '' : name
+  if (panel.value === 'clipboard') unread.value = false
+  if (!panel.value) surface.value?.focus()
+}
+function openFiles() {
+  if (cap.value.fileTransferEnabled) driveMounted.value = true
+  else if (!props.files) { leaveFullscreen(); emit('open-files'); return }
+  togglePanel('files')
+}
+watch(() => props.files, files => { if (files) panel.value = 'files' })
+function registerFiles(value) { fileConsole.value = value }
+function closeFiles() {
+  if (fileConsole.value?.confirmClose?.() === false) return
+  emit('close-files'); panel.value = ''
+}
+function confirmClose() {
+  if (drivePanel.value?.busy && !window.confirm('文件仍在传输，断开将取消任务并清空交换盘。确定断开吗？')) return false
+  return fileConsole.value?.confirmClose?.() !== false
+}
+function disconnect() { if (confirmClose()) stop() }
+defineExpose({ confirmClose })
+function clearClipboard() {
+  remoteText.value = localText.value = clipboardStatus.value = ''
+  unread.value = false; copyUntil = 0
+}
+function sendClipboard(text, paste) {
+  if (!props.active || !ready.value || !cap.value.clipboardUploadEnabled || !text) return
+  if (text.length > cap.value.clipboardMaxChars || text.includes('\0')) {
+    clipboardStatus.value = `无法发送：文本含空字符或超过 ${cap.value.clipboardMaxChars} 个字符。`
+    panel.value = 'clipboard'; return
+  }
+  releaseInput()
+  send({ type: 'clipboard', text, paste })
+  localText.value = ''; clipboardStatus.value = '已发送到远程会话。'
+  if (paste) surface.value?.focus({ preventScroll: true })
+}
+function pasteLocal(event) {
+  if (cap.value.clipboardUploadEnabled) sendClipboard(event.clipboardData?.getData('text/plain'), true)
+}
+async function copyLocal() {
+  if (!props.active || !ready.value || !remoteText.value || !cap.value.clipboardDownloadEnabled) return
+  try {
+    await navigator.clipboard.writeText(remoteText.value)
+    unread.value = false; clipboardStatus.value = '已复制到本机。'
+  } catch {
+    clipboardStatus.value = '浏览器未允许写入剪贴板，请选中远程文本后手动复制。'
+    panel.value = 'clipboard'
+  }
+}
+function remoteClipboard(text) {
+  if (!cap.value.clipboardDownloadEnabled || typeof text !== 'string' || text.length > cap.value.clipboardMaxChars) return
+  remoteText.value = text; unread.value = panel.value !== 'clipboard' && !!text
+  clipboardStatus.value = '已收到远程文本。'
+  // Only write the OS clipboard in response to a recent copy gesture on the focused, visible desktop.
+  if (performance.now() < copyUntil && document.hasFocus() && document.activeElement === surface.value && !document.hidden) copyLocal()
+  copyUntil = 0
+}
+function keydown(event) {
+  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+  if (shortcut && event.code === 'KeyV' && cap.value.clipboardUploadEnabled) return // allow the trusted browser paste event
+  event.preventDefault()
+  if (shortcut && event.code === 'KeyC' && cap.value.clipboardDownloadEnabled) copyUntil = performance.now() + 1800
+  key(event, 'down')
+}
 const keys = new Map()
 const mask = button => [1, 4, 2][button] || 0
 function send(value) {
@@ -110,7 +208,7 @@ function releaseInput() {
   keys.clear(); releaseMissing(0)
 }
 watch(() => props.active, active => {
-  if (!active) { releaseInput(); surface.value?.blur(); leaveFullscreen() }
+  if (!active) { copyUntil = 0; releaseInput(); surface.value?.blur(); leaveFullscreen() }
 })
 function visibility() { if (document.visibilityState !== 'visible') releaseInput() }
 function fullscreenChanged() {
@@ -146,6 +244,7 @@ function secureAttention() {
 }
 function stop(reason) {
   if (closed.value) return
+  clearClipboard(); panel.value = ''; if (props.files) emit('close-files')
   closed.value = true; ready.value = false; releaseInput(); clearInterval(heartbeat); clearTimeout(rendererTimer)
   leaveFullscreen()
   decoder?.terminate(); decoder = undefined
@@ -269,8 +368,12 @@ onMounted(async () => {
         }
         else if (message.type === 'ready') {
           if (message.transport !== (props.connection.protocol === 'rdp' ? 'gfx' : 'rfb')) throw new Error('桌面服务与浏览器协议版本不一致')
+          cap.value = message
+          if (message.sessionId) sessionId.value = message.sessionId
           remoteReady = true
-        } else if (message.type === 'error') { stop(message.message || '桌面连接失败') }
+        } else if (message.type === 'clipboard') remoteClipboard(message.text)
+        else if (message.type === 'clipboard-status') { clipboardStatus.value = message.message; panel.value = 'clipboard' }
+        else if (message.type === 'error') { stop(message.message || '桌面连接失败') }
         else if (message.type === 'status') status.value = message.message
       } catch (error) { stop(error.message || '桌面协议错误') }
     }
@@ -295,6 +398,14 @@ onDeactivated(stop)
 .desktop-account, .session-id { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desktop-account { max-width: min(40%, 20em); color: var(--pg-text, #334155); }
 .session-id { flex: 1; min-width: 0; color: var(--pg-muted, #64748b); }
+.desktop-body { display:flex; position:relative; flex:1; min-height:0; min-width:0; gap:10px; }
+.exchange-panel { width:min(400px, 43%); display:flex; flex-direction:column; min-height:0; border:1px solid var(--pg-border,#ccd4df); border-radius:6px; background:var(--pg-surface,#fff); color:var(--pg-text,#334155); overflow:hidden; }
+.exchange-title { display:flex; align-items:center; gap:8px; padding:10px 12px; font-size:13px; border-bottom:1px solid var(--pg-border,#ccd4df); }
+.exchange-title b { margin-right:auto; }
+.clipboard-panel { display:flex; flex-direction:column; padding:14px; gap:10px; overflow:auto; font-size:13px; }
+.clipboard-panel textarea { background:var(--pg-surface,#fff); color:inherit; font:inherit; border:1px solid var(--pg-border,#ccd4df); border-radius:4px; padding:8px; min-height:90px; height:16vh; resize:vertical; }
+.clipboard-panel p { line-height:1.6; color:var(--pg-muted,#64748b); }
+@media (max-width:760px) { .exchange-panel { position:absolute; inset:0 auto 0 0; width:min(95%,400px); z-index:2; } }
 .desktop-viewport { display: grid; place-items: center; flex: 1; min-width: 0; min-height: 0; padding: 2px; container-type: size; }
 .desktop-ended { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--pg-muted, #64748b); }
 .desktop-ended strong { color: var(--pg-text, #334155); }

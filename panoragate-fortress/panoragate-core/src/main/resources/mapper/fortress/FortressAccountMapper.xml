@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.panoragate.fortress.mapper.FortressAccountMapper">
+<mapper namespace="com.panora.gate.fortress.mapper.FortressAccountMapper">
   <sql id="safeColumns">c.id,c.account,c.fortress_endpoint_id,c.fortress_endpoint_id AS owner_endpoint_id,e.protocol,CASE WHEN c.password IS NOT NULL AND c.password&lt;&gt;'' THEN TRUE ELSE FALSE END AS password_configured,CASE WHEN c.param_json IS NOT NULL AND c.param_json&lt;&gt;'' THEN TRUE ELSE FALSE END AS param_configured,c.param_schema_version</sql>
-  <select id="views" resultType="com.panoragate.fortress.dto.FortressAccountView">SELECT <include refid="safeColumns"/> FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.fortress_endpoint_id=#{endpointId} ORDER BY c.account,c.id</select>
-  <select id="viewsForAsset" resultType="com.panoragate.fortress.dto.FortressAccountView">
+  <select id="views" resultType="com.panora.gate.fortress.dto.FortressAccountView">SELECT <include refid="safeColumns"/> FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.fortress_endpoint_id=#{endpointId} ORDER BY c.account,c.id</select>
+  <select id="viewsForAsset" resultType="com.panora.gate.fortress.dto.FortressAccountView">
     SELECT <include refid="safeColumns"/> FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id
     WHERE e.fortress_asset_id=#{assetId} ORDER BY c.account,e.protocol,e.id,c.id
   </select>
-  <select id="stored" resultType="com.panoragate.fortress.domain.BusFortressAccount">SELECT c.*,e.protocol FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.id=#{accountId}</select>
-  <select id="lockedStored" resultType="com.panoragate.fortress.domain.BusFortressAccount">SELECT c.*,e.protocol FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.id=#{accountId} FOR UPDATE</select>
+  <select id="stored" resultType="com.panora.gate.fortress.domain.BusFortressAccount">SELECT c.*,e.protocol FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.id=#{accountId}</select>
+  <select id="lockedStored" resultType="com.panora.gate.fortress.domain.BusFortressAccount">SELECT c.*,e.protocol FROM bus_fortress_account c JOIN bus_fortress_endpoint e ON e.id=c.fortress_endpoint_id WHERE c.id=#{accountId} FOR UPDATE</select>
   <insert id="insert">INSERT INTO bus_fortress_account(id,fortress_endpoint_id,fortress_asset_id,account,password,secret_key,param_json,param_schema_version,create_time) VALUES(#{id},#{fortressEndpointId},#{fortressAssetId},#{account},#{password},#{secretKey},#{paramJson},#{paramSchemaVersion},CURRENT_TIMESTAMP)</insert>
   <update id="update">UPDATE bus_fortress_account SET account=#{account},<if test="password != null">password=#{password},</if><if test="paramJson != null">param_json=#{paramJson},param_schema_version=#{paramSchemaVersion},</if>update_time=CURRENT_TIMESTAMP WHERE id=#{id} AND fortress_endpoint_id=#{fortressEndpointId}</update>
   <delete id="delete">DELETE FROM bus_fortress_account WHERE id=#{accountId} AND fortress_endpoint_id=#{endpointId}</delete>

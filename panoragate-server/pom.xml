@@ -3,31 +3,31 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.panoragate</groupId>
+        <groupId>com.panora.gate</groupId>
         <artifactId>panoragate</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
     <artifactId>panoragate-server</artifactId>
     <dependencies>
-<dependency><groupId>com.panoragate</groupId><artifactId>panoragate-protocol-rdp</artifactId><version>${project.version}</version></dependency>
-<dependency><groupId>com.panoragate</groupId><artifactId>panoragate-protocol-vnc</artifactId><version>${project.version}</version></dependency>
-        <dependency><groupId>com.panoragate</groupId><artifactId>panoragate-protocol-database</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+<dependency><groupId>com.panora.gate</groupId><artifactId>panoragate-protocol-rdp</artifactId><version>${project.version}</version></dependency>
+<dependency><groupId>com.panora.gate</groupId><artifactId>panoragate-protocol-vnc</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>com.panora.gate</groupId><artifactId>panoragate-protocol-database</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-websocket</artifactId></dependency>
-        <dependency><groupId>com.panoragate</groupId><artifactId>panoragate-protocol-ssh</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+        <dependency><groupId>com.panora.gate</groupId><artifactId>panoragate-protocol-ssh</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
-        <dependency><groupId>com.panoragate</groupId><artifactId>panoragate-core</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>com.panora.gate</groupId><artifactId>panoragate-core</artifactId><version>${project.version}</version></dependency>
         <dependency>
-            <groupId>com.panoragate</groupId>
+            <groupId>com.panora.gate</groupId>
             <artifactId>panoragate-framework</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.panoragate</groupId>
+            <groupId>com.panora.gate</groupId>
             <artifactId>panoragate-spi</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.panoragate</groupId>
+            <groupId>com.panora.gate</groupId>
             <artifactId>panoragate-net</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -52,11 +52,24 @@
     </dependencies>
     <build>
         <finalName>panoragate-server</finalName>
+        <resources>
+            <resource>
+                <directory>${project.basedir}/src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>LICENSES/RuoYi-MIT.txt</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration><mainClass>com.panoragate.PanoraGateApplication</mainClass></configuration>
+                <configuration><mainClass>com.panora.gate.PanoraGateApplication</mainClass></configuration>
                 <executions><execution><goals><goal>repackage</goal></goals></execution></executions>
             </plugin>
         </plugins>

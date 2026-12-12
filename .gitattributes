@@ -4,6 +4,10 @@
 *.yml text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+release/**/*.py text eol=lf
+VERSION text eol=lf
 *.ps1 text eol=crlf
 *.Dockerfile text eol=lf
+*.inc text eol=lf
+*.conf text eol=lf
 *.yaml text eol=lf

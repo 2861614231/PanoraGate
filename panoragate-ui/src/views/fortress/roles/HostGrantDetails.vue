@@ -28,10 +28,14 @@
         </template>
       </el-table-column>
     </el-table>
+    <DesktopGrantEditor v-if="canEdit" :grants="grants" :protocol="protocolFilter" :disabled="disabled" @saved="emit('files-saved')" />
+    <SftpGrantEditor v-if="canEdit && (!protocolFilter || protocolFilter === 'ssh')" :grants="grants" :disabled="disabled" @saved="emit('files-saved')" />
   </div>
 </template>
 
 <script setup>
+import DesktopGrantEditor from './DesktopGrantEditor.vue'
+import SftpGrantEditor from './SftpGrantEditor.vue'
 import { Check, Loading, Plus } from '@element-plus/icons-vue'
 import * as api from '@/api/fortress'
 import { grantableEndpoints, protocolGrantRows } from './protocolGrantRows'
@@ -45,7 +49,7 @@ const props = defineProps({
   pendingKey: String,
   revision: Number
 })
-const emit = defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'files-saved'])
 const endpoints = ref([]), accountsByEndpoint = ref(new Map())
 const loading = ref(false), loadError = ref(false)
 const rows = computed(() => protocolGrantRows(props.grants, endpoints.value, accountsByEndpoint.value, props.protocolFilter))

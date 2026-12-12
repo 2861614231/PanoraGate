@@ -6,7 +6,7 @@
         :show-add-button="false" @delete="closePage">
         <ATabPane key="new" :closable="false"><template #title><IconPlus />新建连接</template></ATabPane>
         <ATabPane v-for="session in sessions" :key="session.id">
-          <template #title><IconDesktop />{{ session.ipAddress }} · {{ protocolLabel(session.connection.protocol) }}</template>
+          <template #title><IconDesktop />{{ session.ipAddress }} · {{ session.connection.filesOnly ? 'SFTP' : protocolLabel(session.connection.protocol) }}</template>
         </ATabPane>
         <ATabPane v-for="entry in openedSettings" :key="entry.id">
           <template #title><component :is="entry.icon" />{{ entry.label }}</template>
@@ -100,7 +100,7 @@
       </section>
     </div>
     <ADrawer v-model:visible="snippetsOpen" title="命令片段" width="min(388px, 100vw)" :footer="false"
-      unmount-on-close popup-container=".host-terminal" @close="activeSshConsole?.focus()">
+      unmount-on-close popup-container=".host-terminal" @close="activeSshConsole?.focus?.()">
       <TerminalSnippets v-if="snippetsOpen" :connected="activeSshConsole?.ready"
         @paste="command => useSnippet(command, false)" @execute="command => useSnippet(command, true)" />
     </ADrawer>
@@ -223,7 +223,7 @@ function recentLabel(host) {
 function registerSshConsole(id, console) { if (console) sshConsoleRefs.set(id, console); else sshConsoleRefs.delete(id) }
 function useSnippet(command, execute) {
   notice.value = ''
-  if (!activeSshConsole.value?.useSnippet(command, execute)) notice.value = '请先连接当前 SSH 会话。'
+  if (!activeSshConsole.value?.useSnippet?.(command, execute)) notice.value = '请先连接当前 SSH 会话。'
 }
 async function capture() {
   notice.value = ''
@@ -253,6 +253,7 @@ function openSettings(name) {
 }
 function closePage(name) {
   if (props.sessions.some(session => session.id === name)) {
+    if (sshConsoleRefs.get(name)?.confirmClose?.() === false) return
     emit('close-session', name)
     return
   }

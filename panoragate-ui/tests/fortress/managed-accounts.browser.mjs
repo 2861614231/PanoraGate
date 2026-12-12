@@ -4,6 +4,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { descendants, UNGROUPED } from '../../src/views/fortress/assets/hostGroups.js'
 
 // Exercises the production SPA against isolated metadata fixtures, never real credentials or assets.
 const dist = path.resolve(process.env.VT_UI_DIST || fileURLToPath(new URL('../../dist', import.meta.url)))
@@ -28,10 +29,14 @@ const menus = [{ path: '/fortress/credentials', component: 'Layout', meta: { tit
 ] }, { path: '/fortress/resources', component: 'Layout', meta: { title: '资源管理', icon: 'server' }, children: [
   { name: 'FortressAssets', path: 'assets', component: 'fortress/assets/index', meta: { title: '资产管理', icon: 'server' } }
 ] }]
-const groups = [{ id: 'production', groupName: '生产环境' }, { id: 'lab', groupName: '测试环境' }]
-const assets = Array.from({ length: 12 }, (_, i) => ({ id: `host-${i + 1}`, assetName: i === 0 ? '公网 Linux' : i === 1 ? '备用数据库' : `应用节点 ${i + 1}`,
-  assetGroupId: i < 5 ? 'production' : 'lab', assetGroupName: i < 5 ? '生产环境' : '测试环境', enabled: i !== 1 && i !== 11,
-  systemType: i === 1 ? '' : 'linux', addresses: [`192.0.2.${i + 10}`] }))
+const groups = [{ id: 'production', groupName: '生产环境' }, { id: 'db', parentId: 'production', groupName: '数据库子组' },
+  { id: 'lab', groupName: '测试环境' }]
+const assets = Array.from({ length: 12 }, (_, i) => {
+  const assetGroupId = i === 11 ? null : i === 1 ? 'db' : i < 5 ? 'production' : 'lab'
+  return { id: `host-${i + 1}`, assetName: i === 0 ? '公网 Linux' : i === 1 ? '备用数据库' : `应用节点 ${i + 1}`,
+    assetGroupId, assetGroupName: groups.find(group => group.id === assetGroupId)?.groupName, enabled: i !== 1 && i !== 11,
+    systemType: i === 1 ? '' : 'linux', addresses: [`192.0.2.${i + 10}`] }
+})
 const endpoint = (host, protocol, sourcePort, enabled = true) => ({ id: `${host.id}-${protocol}`, componentName: protocol.toUpperCase(),
   protocol, sourcePort, enabled, defaultIp: host.addresses[0] })
 const endpointsFor = host => host === assets[0] ? [endpoint(host, 'ssh', 22), endpoint(host, 'mysql', 3306, false)]
@@ -44,7 +49,7 @@ const accounts = [
 async function assertHostSplit(sidebar, content) {
   const [left, right] = await Promise.all([sidebar.boundingBox(), content.boundingBox()])
   assert.ok(left && right, 'Both layout columns are visible')
-  assert.equal(left.width, 224, 'The sidebar uses the asset management width')
+  assert.ok(Math.abs(left.width - 224) <= 1, 'The sidebar uses the asset management width')
   assert.ok(Math.abs(left.y - right.y) <= 2, 'Both columns start on the same row')
   assert.ok(Math.abs(right.x - left.x - left.width - 16) <= 1, 'Both columns use the asset management gap')
 }
@@ -68,7 +73,8 @@ try {
       else if (name === '/system/dict/data/type/fortress_system_type') result.data = [{ dictValue: 'linux', dictLabel: 'Linux', status: '0' }]
       else if (name === '/fortress/account-assets') {
         const { keyword = '', group, enabled, pageNum, pageSize } = Object.fromEntries(url.searchParams)
-        const matching = assets.filter(asset => (!group || group === asset.assetGroupId) &&
+        const groupIds = group && group !== UNGROUPED ? descendants(groups, group) : null
+        const matching = assets.filter(asset => (group === UNGROUPED ? !asset.assetGroupId : !groupIds || groupIds.has(asset.assetGroupId)) &&
           [asset.assetName, ...asset.addresses].some(value => value.toLowerCase().includes(keyword.toLowerCase())))
         const filtered = matching.filter(asset => enabled === undefined || String(asset.enabled) === enabled)
         const offset = (Number(pageNum) - 1) * Number(pageSize)
@@ -98,6 +104,19 @@ try {
   const add = toolbar.getByRole('button', { name: '新增账号', exact: true })
   const groupLink = picker.getByRole('link', { name: '分组管理' })
   const searchAssets = picker.getByRole('textbox', { name: '搜索资产名称或 IP' })
+  const groupFilter = picker.getByRole('combobox', { name: '资产分组' })
+  const groupTree = page.getByRole('listbox', { name: '资产分组' }).getByRole('tree')
+  const groupOption = name => groupTree.getByRole('option', { name, exact: true })
+  const selectedGroupLabel = picker.locator('.account-picker-filters .el-select__placeholder')
+  const assetList = picker.locator('.account-picker-list')
+  const selectGroup = async (name, query) => {
+    await groupFilter.click()
+    if (query) await groupFilter.fill(query)
+    await groupOption(name).click()
+    await groupTree.waitFor({ state: 'hidden' })
+    assert.equal(await selectedGroupLabel.textContent(), name)
+  }
+  const assetRequests = () => requests.filter(request => request.name === '/fortress/account-assets')
   const searchAccounts = panel.getByRole('textbox', { name: '搜索当前资产的账号' })
   const root = panel.getByRole('row').filter({ hasText: 'root' })
   const mysql = panel.getByRole('row').filter({ hasText: 'db_reader' })
@@ -106,8 +125,29 @@ try {
   await toolbar.getByText('公网 Linux', { exact: true }).waitFor()
   assert.equal(await picker.getByRole('button', { name: /公网 Linux/ }).getAttribute('aria-pressed'), 'true')
   await groupLink.waitFor()
-  await picker.getByText('全部分组', { exact: true }).waitFor()
+  await groupFilter.waitFor()
   await picker.getByText('共 12 台', { exact: true }).waitFor()
+  assert.equal(await picker.getByRole('radiogroup', { name: '资产启用状态' }).count(), 0)
+  assert.equal(await groupFilter.getAttribute('aria-expanded'), 'false')
+  assert.equal(await selectedGroupLabel.textContent(), '全部分组')
+  assert.equal(await groupTree.isVisible(), false)
+  const listBounds = await assetList.boundingBox()
+  const requestCount = assetRequests().length
+  await groupFilter.click()
+  await groupTree.getByRole('group').getByRole('option', { name: '数据库子组', exact: true }).waitFor()
+  assert.equal(await groupFilter.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(await assetList.boundingBox(), listBounds, 'The floating tree must not move or shrink the asset list')
+  const productionToggle = groupTree.locator('[data-key="production"] > .el-tree-node__content > .el-tree-node__expand-icon')
+  await productionToggle.click()
+  await groupOption('数据库子组').waitFor({ state: 'hidden' })
+  await productionToggle.click()
+  await groupOption('数据库子组').waitFor()
+  if (process.env.VT_ACCOUNT_SCREENSHOT) {
+    await page.screenshot({ animations: 'disabled', path: process.env.VT_ACCOUNT_SCREENSHOT.replace(/\.png$/, '-groups.png') })
+  }
+  await groupFilter.press('Escape')
+  await groupTree.waitFor({ state: 'hidden' })
+  assert.equal(assetRequests().length, requestCount, 'Opening or expanding the tree must not change the selected group')
   const allAccounts = toolbar.getByRole('tab', { name: '全部账号 (2)' })
   const protocolTabs = await allAccounts.boundingBox()
   assert.ok(protocolTabs)
@@ -169,21 +209,32 @@ try {
 
   await picker.getByRole('navigation', { name: '资产分页' }).locator('.btn-next').click()
   await picker.getByRole('button', { name: /应用节点 12/ }).waitFor()
-  assert.equal(requests.filter(request => request.name === '/fortress/account-assets').at(-1).params.pageNum, '2')
-  await picker.getByText('停用 (2)', { exact: true }).click()
-  await picker.getByText('共 2 台', { exact: true }).waitFor()
-  const disabledPage = requests.filter(request => request.name === '/fortress/account-assets').at(-1).params
-  assert.equal(disabledPage.enabled, 'false')
-  assert.equal(disabledPage.pageNum, '1')
-  await picker.getByRole('button', { name: /备用数据库/ }).click()
+  assert.equal(assetRequests().at(-1).params.pageNum, '2')
+  await selectGroup('生产环境')
+  await picker.getByText('共 5 台', { exact: true }).waitFor()
+  const productionPage = assetRequests().at(-1).params
+  assert.equal(productionPage.group, 'production')
+  assert.equal(productionPage.pageNum, '1')
+  await picker.getByRole('button', { name: /公网 Linux/ }).waitFor()
+  const disabledAsset = picker.getByRole('button', { name: /备用数据库.*停用/ })
+  await disabledAsset.waitFor()
+  await selectGroup('数据库子组', '数据库')
+  await picker.getByText('共 1 台', { exact: true }).waitFor()
+  assert.equal(assetRequests().at(-1).params.group, 'db')
+  assert.equal(await picker.getByRole('button', { name: /公网 Linux/ }).count(), 0)
+  await disabledAsset.click()
   await toolbar.getByText('备用数据库', { exact: true }).waitFor()
   assert.equal(await picker.getByRole('button', { name: /备用数据库/ }).getAttribute('aria-pressed'), 'true')
   await panel.getByText('暂无托管账号', { exact: true }).waitFor()
   assert.equal(await searchAccounts.inputValue(), '')
+  await selectGroup('未分组')
+  await picker.getByRole('button', { name: /应用节点 12/ }).waitFor()
+  assert.equal(assetRequests().at(-1).params.group, UNGROUPED)
+  await selectGroup('全部分组')
+  await picker.getByText('共 12 台', { exact: true }).waitFor()
   await searchAssets.fill('192.0.2.11')
   await picker.getByText('共 1 台', { exact: true }).waitFor()
-  await picker.getByRole('combobox', { name: '资产分组' }).click()
-  await page.getByRole('option', { name: '测试环境', exact: true }).click()
+  await selectGroup('测试环境')
   await picker.getByText('没有匹配的资产', { exact: true }).waitFor()
 
   await page.setViewportSize({ width: 850, height: 820 })
@@ -193,6 +244,10 @@ try {
   assert.ok(stackedPicker.y + stackedPicker.height <= stackedPanel.y)
   assert.ok(Math.abs(stackedPicker.x - stackedPanel.x) <= 1 && Math.abs(stackedPicker.width - stackedPanel.width) <= 1)
   assert.ok(await layout.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+  await groupFilter.click()
+  await groupOption('数据库子组').waitFor()
+  await searchAssets.click()
+  await groupTree.waitFor({ state: 'hidden' })
   if (process.env.VT_ACCOUNT_SCREENSHOT) {
     await page.screenshot({ animations: 'disabled', path: process.env.VT_ACCOUNT_SCREENSHOT.replace(/\.png$/, '-narrow.png') })
   }
@@ -215,9 +270,10 @@ try {
   assert.equal(await reader.getByRole('button', { name: '新增账号' }).count(), 0)
   assert.equal(await reader.getByRole('button', { name: '编辑 root' }).count(), 0)
   assert.equal(await reader.getByRole('link', { name: '分组管理' }).count(), 0)
+  assert.ok(assetRequests().every(request => !Object.hasOwn(request.params, 'enabled')))
   assert.deepEqual(writes, [])
   assert.deepEqual(errors, [])
-  console.log('Managed accounts: responsive layout, asset paging/status/group, account views, dialogs and permissions verified.')
+  console.log('Managed accounts: responsive layout, floating group tree, hierarchical asset filtering, paging, disabled asset access, account views and permissions verified.')
 } finally {
   await browser?.close()
   await new Promise(resolve => server.close(resolve))

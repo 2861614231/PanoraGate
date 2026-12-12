@@ -1,6 +1,7 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
-COPY pom.xml ./
+COPY pom.xml LICENSE ./
+COPY LICENSES/RuoYi-MIT.txt LICENSES/RuoYi-MIT.txt
 COPY panoragate-common/ panoragate-common/
 COPY panoragate-system/ panoragate-system/
 COPY panoragate-framework/ panoragate-framework/
@@ -9,7 +10,7 @@ COPY panoragate-server/ panoragate-server/
 RUN mvn -B -ntp -Dmaven.test.skip=true -pl panoragate-server -am package
 
 FROM eclipse-temurin:21-jre-jammy
-RUN apt-get update && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+RUN apt-get update && apt-get install -y --no-install-recommends curl fontconfig fonts-dejavu-core \
     libx11-6 libxext6 libxrender1 libxtst6 libxi6 libxrandr2 libxfixes3 libasound2 libpulse0 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 panoragate && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin panoragate \

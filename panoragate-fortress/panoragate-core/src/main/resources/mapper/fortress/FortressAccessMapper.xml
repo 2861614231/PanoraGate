@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.panoragate.fortress.mapper.FortressAccessMapper">
-  <select id="roles" resultType="com.panoragate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role ORDER BY role_id</select>
-  <select id="role" resultType="com.panoragate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role WHERE role_id=#{roleId}</select>
+<mapper namespace="com.panora.gate.fortress.mapper.FortressAccessMapper">
+  <select id="roles" resultType="com.panora.gate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role ORDER BY role_id</select>
+  <select id="role" resultType="com.panora.gate.fortress.domain.BusFortressRole">SELECT * FROM bus_fortress_role WHERE role_id=#{roleId}</select>
   <insert id="insertRole" useGeneratedKeys="true" keyProperty="roleId">INSERT INTO bus_fortress_role(role_name,status,remark,create_time) VALUES(#{roleName},#{status},#{remark},CURRENT_TIMESTAMP)</insert>
   <update id="updateRole">UPDATE bus_fortress_role SET role_name=#{roleName},status=#{status},remark=#{remark},update_time=CURRENT_TIMESTAMP WHERE role_id=#{roleId}</update>
   <delete id="deleteRole">DELETE FROM bus_fortress_role WHERE role_id=#{roleId}</delete>
   <select id="activeUser" resultType="boolean">SELECT CASE WHEN COUNT(*)=1 THEN TRUE ELSE FALSE END FROM sys_user WHERE user_id=#{userId} AND status='0' AND del_flag='0'</select>
-  <select id="candidates" resultType="com.panoragate.fortress.model.RoleMember">SELECT user_id,user_name,nick_name FROM sys_user WHERE status='0' AND del_flag='0' <if test="keyword != null and keyword != ''">AND (user_name LIKE CONCAT('%',#{keyword},'%') OR nick_name LIKE CONCAT('%',#{keyword},'%'))</if> ORDER BY user_id LIMIT 50</select>
+  <select id="candidates" resultType="com.panora.gate.fortress.model.RoleMember">SELECT user_id,user_name,nick_name FROM sys_user WHERE status='0' AND del_flag='0' <if test="keyword != null and keyword != ''">AND (user_name LIKE CONCAT('%',#{keyword},'%') OR nick_name LIKE CONCAT('%',#{keyword},'%'))</if> ORDER BY user_id LIMIT 50</select>
   <sql id="auditorCandidateFilter">
     FROM sys_user WHERE status='0' AND del_flag='0'
     <if test="keyword != ''">
       AND (LOCATE(LOWER(#{keyword}),LOWER(user_name)) &gt; 0 OR LOCATE(LOWER(#{keyword}),LOWER(nick_name)) &gt; 0)
     </if>
   </sql>
-  <select id="auditorCandidatePage" resultType="com.panoragate.fortress.model.RoleMember">
+  <select id="auditorCandidatePage" resultType="com.panora.gate.fortress.model.RoleMember">
     SELECT user_id,user_name,nick_name <include refid="auditorCandidateFilter"/>
     ORDER BY user_id LIMIT #{limit} OFFSET #{offset}
   </select>
   <select id="auditorCandidateCount" resultType="long">SELECT COUNT(*) <include refid="auditorCandidateFilter"/></select>
-  <select id="auditorsById" resultType="com.panoragate.fortress.model.RoleMember">
+  <select id="auditorsById" resultType="com.panora.gate.fortress.model.RoleMember">
     SELECT user_id,user_name,nick_name FROM sys_user WHERE status='0' AND del_flag='0' AND user_id IN
     <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     ORDER BY user_id
@@ -29,15 +29,15 @@
     AND NOT EXISTS(SELECT 1 FROM bus_fortress_role_user m WHERE m.fortress_role_id=#{roleId} AND m.user_id=u.user_id)
     <if test="keyword != ''">AND (u.user_name LIKE CONCAT('%',#{keyword},'%') OR u.nick_name LIKE CONCAT('%',#{keyword},'%'))</if>
   </sql>
-  <select id="candidatePage" resultType="com.panoragate.fortress.model.RoleMember">
+  <select id="candidatePage" resultType="com.panora.gate.fortress.model.RoleMember">
     SELECT u.user_id,u.user_name,u.nick_name <include refid="roleCandidateFilter"/>
     ORDER BY u.user_id LIMIT #{limit} OFFSET #{offset}
   </select>
   <select id="candidateCount" resultType="long">SELECT COUNT(*) <include refid="roleCandidateFilter"/></select>
-  <select id="members" resultType="com.panoragate.fortress.model.RoleMember">SELECT u.user_id,u.user_name,u.nick_name FROM bus_fortress_role_user m JOIN sys_user u ON u.user_id=m.user_id WHERE m.fortress_role_id=#{roleId} ORDER BY u.user_id</select>
+  <select id="members" resultType="com.panora.gate.fortress.model.RoleMember">SELECT u.user_id,u.user_name,u.nick_name FROM bus_fortress_role_user m JOIN sys_user u ON u.user_id=m.user_id WHERE m.fortress_role_id=#{roleId} ORDER BY u.user_id</select>
   <insert id="addMember">INSERT INTO bus_fortress_role_user(fortress_role_id,user_id) SELECT #{roleId},#{userId} WHERE NOT EXISTS(SELECT 1 FROM bus_fortress_role_user WHERE fortress_role_id=#{roleId} AND user_id=#{userId})</insert>
   <delete id="removeMember">DELETE FROM bus_fortress_role_user WHERE fortress_role_id=#{roleId} AND user_id=#{userId}</delete>
-  <select id="grants" resultType="com.panoragate.fortress.model.ResourceGrant">
+  <select id="grants" resultType="com.panora.gate.fortress.model.ResourceGrant">
     SELECT g.*,a.asset_name,a.asset_group_id,hg.group_name AS asset_group_name,i.ip_address,e.protocol,c.account
     FROM bus_fortress_grant g JOIN bus_fortress_endpoint e ON e.id=g.endpoint_id
     JOIN bus_fortress_asset a ON a.id=e.fortress_asset_id
@@ -84,7 +84,7 @@
     LEFT JOIN bus_fortress_account c ON c.id=g.account_id AND c.fortress_endpoint_id=e.id AND c.fortress_asset_id=a.id
     WHERE u.user_id=#{userId} AND (c.id IS NOT NULL OR (g.account_id IS NULL AND g.shared_ips=1 AND g.asset_ip_id IS NULL))
   </sql>
-  <select id="targets" resultType="com.panoragate.fortress.vo.AuthorizedConnectionTarget">
+  <select id="targets" resultType="com.panora.gate.fortress.vo.AuthorizedConnectionTarget">
     SELECT a.id AS fortress_asset_id,e.id AS fortress_endpoint_id,i.id AS fortress_asset_ip_id,a.asset_name,i.ip_address,COALESCE(e.override_port,e.source_port) AS port,e.protocol,e.component_name,e.component_version,
       a.asset_group_id,(SELECT h.group_name FROM pg_fortress_host_group h WHERE h.id=a.asset_group_id) AS asset_group_name,
       MAX(CASE WHEN g.account_id IS NULL THEN 1 ELSE 0 END) AS manual_login
@@ -97,12 +97,32 @@
   <select id="manualGrant" resultType="java.lang.Long">
     SELECT MIN(g.id) <include refid="authorizedJoins"/> AND e.id=#{endpointId} AND i.id=#{ipId} AND g.account_id IS NULL
   </select>
-  <select id="authorizedAccounts" resultType="com.panoragate.fortress.dto.FortressAccountView">
-    SELECT DISTINCT <include refid="com.panoragate.fortress.mapper.FortressAccountMapper.safeColumns"/>
+  <select id="authorizedAccounts" resultType="com.panora.gate.fortress.dto.FortressAccountView">
+    SELECT DISTINCT <include refid="com.panora.gate.fortress.mapper.FortressAccountMapper.safeColumns"/>
     <include refid="authorizedJoins"/> AND e.id=#{endpointId} AND i.id=#{ipId} AND c.id IS NOT NULL ORDER BY c.account,c.id
   </select>
-  <select id="credential" resultType="com.panoragate.fortress.domain.BusFortressAccount">
+  <select id="credential" resultType="com.panora.gate.fortress.domain.BusFortressAccount">
     SELECT DISTINCT c.*,e.protocol <include refid="authorizedJoins"/>
     AND e.id=#{endpointId} AND i.id=#{ipId} AND c.id=#{accountId} AND e.protocol=#{protocol}
+  </select>
+  <update id="saveSftp">
+    UPDATE bus_fortress_grant SET sftp_root=#{sftpRoot},sftp_actions=#{sftpActions},sftp_exclusions=#{sftpExclusions}
+    WHERE id=#{id} AND role_id=#{roleId} AND endpoint_id IN (SELECT id FROM bus_fortress_endpoint WHERE protocol='ssh')
+  </update>
+  <select id="sftpGrants" resultType="com.panora.gate.fortress.model.ResourceGrant">
+    SELECT g.id,g.sftp_root,g.sftp_actions,g.sftp_exclusions <include refid="authorizedJoins"/>
+      AND e.protocol='ssh' AND e.id=#{endpointId} AND i.id=#{ipId} AND g.sftp_root IS NOT NULL
+      <choose><when test="accountId != null">AND g.account_id=#{accountId}</when><otherwise>AND g.account_id IS NULL</otherwise></choose>
+    ORDER BY g.id
+  </select>
+  <update id="saveDesktopExchange">
+    UPDATE bus_fortress_grant SET clipboard_upload=#{clipboardUpload},clipboard_download=#{clipboardDownload},rdp_drive=#{rdpDrive}
+    WHERE id=#{id} AND role_id=#{roleId} AND endpoint_id IN
+      (SELECT id FROM bus_fortress_endpoint WHERE protocol='rdp' OR (protocol='vnc' AND #{rdpDrive}=0))
+  </update>
+  <select id="desktopExchange" resultType="com.panora.gate.fortress.model.ResourceGrant">
+    SELECT g.clipboard_upload,g.clipboard_download,g.rdp_drive <include refid="authorizedJoins"/>
+      AND e.protocol IN ('rdp','vnc') AND e.id=#{endpointId} AND i.id=#{ipId}
+      <choose><when test="accountId != null">AND g.account_id=#{accountId}</when><otherwise>AND g.account_id IS NULL</otherwise></choose>
   </select>
 </mapper>

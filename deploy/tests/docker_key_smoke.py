@@ -89,7 +89,17 @@ def docker_smoke(root, jar, env, work):
         run(["docker", "image", "inspect", image])
     project = "pg-key-smoke-" + uuid.uuid4().hex[:16]
     override = work / "compose-test.yml"
-    override.write_text('services:\n  mysql:\n    image: mysql:8.0\n    ports: ["127.0.0.1::3306"]\n  redis:\n    image: redis:7.0\n')
+    # Only this disposable fixture needs a host JDBC port. The production data bridge is internal.
+    override.write_text("""services:
+  mysql:
+    image: mysql:8.0
+    networks: [fixture]
+    ports: ["127.0.0.1::3306"]
+  redis:
+    image: redis:7.0
+networks:
+  fixture: {}
+""")
     empty_env = work / "compose-empty.env"
     empty_env.touch(mode=0o600)
     compose = ["docker", "compose", "--project-name", project, "--env-file", str(empty_env),
@@ -106,7 +116,7 @@ def docker_smoke(root, jar, env, work):
         with zipfile.ZipFile(jar) as archive:
             for entry in archive.infolist():
                 name = entry.filename
-                if (name.startswith("BOOT-INF/classes/com/panoragate/bootstrap/keys/") and name.endswith(".class")) or (
+                if (name.startswith("BOOT-INF/classes/com/panora/gate/bootstrap/keys/") and name.endswith(".class")) or (
                         name.startswith("BOOT-INF/lib/") and pathlib.PurePosixPath(name).name.startswith(allowed_jars) and name.endswith(".jar")):
                     archive.extract(entry, extracted)
         classes = work / "smoke-classes"
@@ -115,8 +125,8 @@ def docker_smoke(root, jar, env, work):
         run(["javac", "-cp", cp, "-d", str(classes), str(REPO / "deploy/tests/DockerKeySmoke.java")])
         db_url = f"jdbc:mysql://127.0.0.1:{port}/panoragate?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
         smoke_env = dict(env, PANORAGATE_DB_URL=db_url, PANORAGATE_DB_USER="panoragate", PANORAGATE_ROTATION_BACKUP_CONFIRMED="true")
-        run(["java", "-cp", str(classes) + ":" + cp, "com.panoragate.bootstrap.keys.DockerKeySmoke"], env=smoke_env)
-        print("Disposable Compose MySQL/Redis healthchecks, SQL V001-V030 and real MySQL credential rewrap passed (cached 8.0/7.0).")
+        run(["java", "-cp", str(classes) + ":" + cp, "com.panora.gate.bootstrap.keys.DockerKeySmoke"], env=smoke_env)
+        print("Disposable Compose MySQL/Redis healthchecks, mounted SQL scripts and real MySQL credential rewrap passed (cached 8.0/7.0).")
     finally:
         # The UUID-scoped project has only test containers and temporary bind mounts.
         run(compose + ["down", "--timeout", "10"], env=env, timeout=60)

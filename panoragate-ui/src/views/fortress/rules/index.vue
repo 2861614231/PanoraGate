@@ -40,7 +40,14 @@
         </div>
       </el-tab-pane>
       <el-tab-pane label="全局规则" name="global">
-        <div class="toolbar"><el-button v-hasPermi="['fortress:rule:edit']" type="primary" icon="Plus" :disabled="globalSaving || globalLoading" @click="openGlobal()">新增全局规则</el-button><el-button v-hasPermi="['fortress:rule:edit']" type="success" :loading="globalSaving" :disabled="!globalDirty || globalLoading" @click="saveGlobal">保存全部</el-button><el-tag v-if="globalDirty" type="warning">有未保存更改</el-tag><el-button :loading="globalLoading" :disabled="globalSaving" @click="refreshGlobal">刷新</el-button></div>
+        <div class="pg-list-toolbar">
+          <el-tag v-if="globalDirty" type="warning">有未保存更改</el-tag>
+          <div class="toolbar global-rule-actions">
+            <el-button v-hasPermi="['fortress:rule:edit']" type="primary" icon="Plus" :disabled="globalSaving || globalLoading" @click="openGlobal()">新增全局规则</el-button>
+            <el-button v-hasPermi="['fortress:rule:edit']" type="success" :loading="globalSaving" :disabled="!globalDirty || globalLoading" @click="saveGlobal">保存全部</el-button>
+            <el-button :loading="globalLoading" :disabled="globalSaving" @click="refreshGlobal">刷新</el-button>
+          </div>
+        </div>
         <ListTable :data="globalRows" v-loading="globalLoading">
           <el-table-column prop="ruleName" label="名称" min-width="180" />
           <el-table-column label="类型" width="150"><template #default="{ row }">{{ typeLabel(row.ruleType) }}</template></el-table-column>
@@ -231,5 +238,5 @@ const { page: globalPage, pageSize: globalSize, total: globalTotal, pageRows: gl
 .pg-rule-detail-heading h2 { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .pg-rule-detail-heading h2 .el-tag { flex-shrink: 0; }
 .pg-rule-detail-heading p { font-size: 12px; color: var(--pg-muted); margin: 0; }
-.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.global-rule-actions { justify-content: flex-end; gap: 8px; margin-inline-start: auto; }
 </style>

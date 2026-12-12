@@ -1,74 +1,101 @@
-# 平台与 SSH 迁移操作说明
+# 平台配置与升级
 
-本批范围：独立资产、IP、入口、加密托管账号、堡垒机角色、成员、完整资源授权与“我的资产”。SSH 网页终端、入口命令规则、登录时段、登录前审批及录像现已接入，详见 SSH.md。原生 SSH 入口已接入同一套授权、策略及审计；MySQL、PostgreSQL、Redis 单机网页会话已迁入，配置与限制见 DATABASE.md。规则管理、角色规则绑定和敏感命令审批已由 V013 接入执行链。
+首次安装请先选 [Docker 部署](DOCKER.md) 或 [本地开发](DEVELOPMENT.md)，完成初始化后直接看[首次配置与使用](#首次配置与使用)。已有部署先看下面的停机和备份要求。
 
 ## 数据库初始化与追加升级
 
-新空库按 `sql` 中的版本顺序执行。已有库停写并备份后，只追加尚未执行的版本，应用启动不自动执行 SQL。旧版 V009 已包含 SSH 审批凭据快照列，不要重跑新版 V009；从未执行 V009 的库使用新版脚本。
+当前 [sql 目录](../sql/) 包含 **V001–V034**。Spring Boot 不执行迁移，也不自动跟踪版本或回退。请保留每次执行的脚本名、结果和备份位置。
+
+| 数据库状态 | 操作 |
+|---|---|
+| Compose 首次启动，MySQL 数据目录全空 | MySQL 容器按文件名自动初始化，不再手动导入 |
+| 自建空库 | 使用 `utf8mb4` 连接，按编号从 V001 执行到目录中的最后一份脚本 |
+| 已到 V032 / V033 | V032 后依次追加 V033、V034；V033 后只追加 V034 |
+| 更早的 PanoraGate 库 | 对照下表和执行记录确认已完成的版本，只按顺序补齐缺失项。无法确认时先在隔离副本核对结构和数据 |
+| 已到 V034 | 不重复执行；仍须核对外置配置、密钥和前后端版本 |
+
+**升级顺序**
+
+1. 停接新会话，等连接、传输和后台录像任务结束，停止服务和其他写入方。先检查下方的[跨版本注意事项](#跨版本注意事项)，尤其是 V019、V023、V030。
+2. 用与原版本匹配的工具[离线备份并校验](STORAGE.md#离线备份)平台库、平台文件和两份录像目录。另行保管部署配置、对应主密钥以及启用原生 SSH 时的固定主机密钥。确认恢复路径可用后再操作。
+3. 按顺序执行缺失脚本。MySQL DDL 不能整体回滚；遇错立即停止，核实已提交的语句，必要时从备份恢复。不要重跑整套脚本，也不要直接对旧 `smart-monitoring` 库执行。
+4. 配套更新后端、前端、反向代理和所需的原生组件。使用**原主密钥**启动，重新登录刷新菜单；用有权限和无权限的账号分别验证连接、审批、审计、录像及文件权限，见[验收清单](DEVELOPMENT.md#部署验收清单)。
+
+### 跨版本注意事项
+
+- **V009、V011–V014**：已执行旧 V009 的库不要重跑；未绑定凭据快照的旧 SSH 审批需重新申请。自定义菜单先核对旧父目录 3000 和目录 3040–3044。V014 合并展示登录审批和会话审计，保留协议权限，不产生跨协议授权。
+- **V015、V016、V027**：字典脚本补缺，不覆盖已有键值。通过 SQL 维护后刷新字典缓存，详见[字典维护](ACCESS.md#字典维护)。
+- **V019**：曾启用远程改密的环境必须先[核对旧任务与凭据锁](#移除改密后的升级注意)。V021 只恢复密码策略，不恢复改密功能。
+- **V023 会删除旧事件表** `pg_ssh_event`、`pg_database_event`、`pg_desktop_event`，不会向统一表迁入历史事件。如需留查，执行前单独导出并验证可读性。旧 ClickHouse 审计与对象存储录像也不自动导入。
+- **V025、V029**：不导入浏览器中的旧偏好，不回填会话成功时间；最近连接从成功建立的新会话开始记录。
+- **V028**：先按[旧入口审批迁移](ACCESS.md#旧入口审批迁移)验证规则和审批人，再决定是否关闭旧开关。
+- **V030**：首次启动用原主密钥验证已有托管凭据，再绑定 `kek_id`。不要用新密钥初始化旧库；轮换见 [Docker 密钥管理](DOCKER.md)。
+- **V032–V034**：下线部分监控菜单，不清空 Redis。核对已有 SSH 主机指纹与 IP、端口；文件权限和桌面交换默认关闭，按需单独授权 [Web SFTP](SSH.md#web-sftp) 和[桌面交换](DESKTOP.md#剪贴板与文件传输)。
+
+### Java 包名升级
+
+- 使用 JDK 21 重新干净打包；启动类为 `com.panora.gate.PanoraGateApplication`，Maven `groupId` 同步为 `com.panora.gate`。绑定现有原生库的 `com.monitoring` JNI 兼容包保持不变。
+- 如果使用外置 `application.yml`，请同步包名相关覆盖项：`mybatis.typeAliasesPackage` 使用 `com.panora.gate.**.domain`，自定义日志级别使用 `logging.level.com.panora.gate`。包名变更本身不要求修改 `ruoyi.*` 配置或数据库结构，仍须独立核对 SQL 版本。
+- Redis 的登录会话和字典缓存携带 Java 类型名。沿用旧 Redis 的升级部署，请在停旧服务后按实例清理旧的 `login_tokens:*` 和 `sys_dict:*` 缓存，再启动新服务；用户需重新登录。不要清空共享 Redis。
+
+### 迁移清单
 
 | 脚本 | 内容 |
 |---|---|
-| V001__platform.sql | 若依平台系统表与无默认密码的初始管理员 |
-| V002__fortress_resources.sql | 7 张独立资产、账号、堡垒机角色、成员与授权表，复合外键及唯一约束 |
-| V003__fortress_menus.sql | 运维管理、我的资产、资产管理、托管账号、资源授权菜单及写权限 |
-| V004__ssh_sessions.sql | SSH 主机指纹、入口策略、审批、会话及命令审计 |
-| V005__ssh_menus.sql | SSH 会话、审批、全部审计与关闭权限 |
-| V006__ssh_native_entry.sql | 会话入口 WEB/NATIVE 标识；历史记录默认为 WEB |
-| V007__ssh_storage.sql | 录像保留查询索引及独立存储状态查看权限 |
-| V008__database_web.sql | 数据库策略、审批、独立会话/事件表及审计菜单权限 |
-| V009__ssh_approval_target_version.sql | 将 SSH 登录审批绑定到目标凭据快照 |
-| V010__desktop_sessions.sql | 入口协议扩展 RDP/VNC，桌面策略、审批、会话、事件及菜单权限 |
-| V011__fortress_menu_groups.sql | 堡垒机五组目录、既有页面归类及最小父目录授权；保留页面和按钮权限 |
-| V012__fortress_top_level_menus.sql | 五组提升为一级目录，停用空的堡垒机外层；保留页面地址及全部角色关联 |
-| V013__fortress_rules_and_command_approvals.sql | 规则组、全局规则、角色绑定、敏感命令审批、审核人快照字段及规则/命令审批菜单 |
-| V014__unified_approval_audit_menus.sql | 合并登录审批和会话审计菜单，保留旧菜单权限及角色绑定 |
-| V015__fortress_rule_dictionaries.sql | 初始化 15 类规则字典和协议命令模板，保留已有标签、排序和状态 |
-| V016__fortress_system_type_dictionary.sql | 初始化资产系统类型字典的 Linux / Windows，保留已有字典和资产值 |
-| V017__fortress_host_management.sql | 主机资源管理 |
-| V018__fortress_shared_ip_grants.sql | 共享 IP 授权 |
-| V019__retire_password_management_menus.sql | 移除旧改密菜单、角色权限和登录提示配置；保留历史数据 |
-| V021__restore_password_policy.sql | 恢复历史数据库中的密码策略字典；不恢复改密接口或远端改密 |
-| V022__untyped_rule_groups.sql | 移除规则组类型，保留已有规则项的类型和角色绑定；部署新版规则管理前执行一次 |
-| V023__unified_session_audit.sql | 创建公共审计表并删除 SSH、数据库和桌面的旧事件表，不迁移旧事件；部署新版前停写执行 |
-| V024__protocol_plugin_registration.sql | 移除资产入口的固定协议枚举约束，协议由后端注册表校验；现有资产与审计数据不修改 |
-| V025__host_terminal_workspace.sql | 按用户保存终端偏好、命令片段和收藏；SSH 会话增加成功连接时间，用于最近连接 |
-| V026__workbench_terminal_menu.sql | 运维工作台增加「运维终端」菜单，并继承「我的资产」的角色授权 |
-| V027__fortress_audit_dictionaries.sql | 新增审计事件阶段和结果字典，可在字典管理中维护显示标签；不修改审计记录 |
-| V028__fortress_approval_windows.sql | 登录审批增加授权时段和使用次数等信息 |
-| V029__terminal_protocol_recents.sql | 数据库和远程桌面会话记录成功连接时间，用于运维终端的最近连接 |
-| V030__credential_key_state.sql | 单一当前主密钥标识与认证校验记录（不保存主密钥），升级时必须使用原主密钥 |
-
-升级到主机终端服务端持久化前，已有库先停写、备份并执行 V025 一次，再更新前后端。旧浏览器数据不导入；已有 SSH 会话审计不删除、不回填连接成功时间，最近连接从部署后成功建立的会话开始显示。
-
-部署多协议运维终端前，已升级到 V028 的库需停写备份并执行 V029 一次，再更新前后端。已有 SSH 最近连接和收藏保留；不回填历史数据库或远程桌面会话的成功连接时间。
-
-V030 需在停写、备份数据库及原主密钥后执行一次。首次启动使用原主密钥认证已有账号密文后才写入密钥校验记录；以后每次启动都验证该记录。禁止使用新随机主密钥升级已有托管账号的数据库。
-
-V001 至 V014 为一次性版本变更，不可重复执行；V015、V016 和 V027 仅补充缺失字典，重跑不覆盖已存在的键值。当前没有自动版本追踪或自动回退。MySQL DDL 不作为可整体回滚的事务处理；执行失败时应按实际已成功的语句核对结构，必要时恢复备份后重试。不要直接对旧 smart-monitoring 数据库执行这些脚本。旧模型中的账号共享、外部 CMDB 标识及历史密文格式不属于本批数据迁移范围。
+| [V001__platform.sql](../sql/V001__platform.sql) | 若依平台系统表与无默认密码的初始管理员 |
+| [V002__fortress_resources.sql](../sql/V002__fortress_resources.sql) | 7 张独立资产、账号、堡垒机角色、成员与授权表，复合外键及唯一约束 |
+| [V003__fortress_menus.sql](../sql/V003__fortress_menus.sql) | 运维管理、我的资产、资产管理、托管账号、资源授权菜单及写权限 |
+| [V004__ssh_sessions.sql](../sql/V004__ssh_sessions.sql) | SSH 主机指纹、入口策略、审批、会话及命令审计 |
+| [V005__ssh_menus.sql](../sql/V005__ssh_menus.sql) | SSH 会话、审批、全部审计与关闭权限 |
+| [V006__ssh_native_entry.sql](../sql/V006__ssh_native_entry.sql) | 会话入口 WEB/NATIVE 标识；历史记录默认为 WEB |
+| [V007__ssh_storage.sql](../sql/V007__ssh_storage.sql) | 录像保留查询索引及独立存储状态查看权限 |
+| [V008__database_web.sql](../sql/V008__database_web.sql) | 数据库策略、审批、独立会话/事件表及审计菜单权限 |
+| [V009__ssh_approval_target_version.sql](../sql/V009__ssh_approval_target_version.sql) | 将 SSH 登录审批绑定到目标凭据快照 |
+| [V010__desktop_sessions.sql](../sql/V010__desktop_sessions.sql) | 入口协议扩展 RDP/VNC，桌面策略、审批、会话、事件及菜单权限 |
+| [V011__fortress_menu_groups.sql](../sql/V011__fortress_menu_groups.sql) | 堡垒机五组目录、既有页面归类及最小父目录授权；保留页面和按钮权限 |
+| [V012__fortress_top_level_menus.sql](../sql/V012__fortress_top_level_menus.sql) | 五组提升为一级目录，停用空的堡垒机外层；保留页面地址及全部角色关联 |
+| [V013__fortress_rules_and_command_approvals.sql](../sql/V013__fortress_rules_and_command_approvals.sql) | 规则组、全局规则、角色绑定、敏感命令审批、审核人快照字段及规则/命令审批菜单 |
+| [V014__unified_approval_audit_menus.sql](../sql/V014__unified_approval_audit_menus.sql) | 合并登录审批和会话审计菜单，保留旧菜单权限及角色绑定 |
+| [V015__fortress_rule_dictionaries.sql](../sql/V015__fortress_rule_dictionaries.sql) | 初始化 15 类规则字典和协议命令模板，保留已有标签、排序和状态 |
+| [V016__fortress_system_type_dictionary.sql](../sql/V016__fortress_system_type_dictionary.sql) | 初始化资产系统类型字典的 Linux / Windows，保留已有字典和资产值 |
+| [V017__fortress_host_management.sql](../sql/V017__fortress_host_management.sql) | 主机资源管理 |
+| [V018__fortress_shared_ip_grants.sql](../sql/V018__fortress_shared_ip_grants.sql) | 共享 IP 授权 |
+| [V019__retire_password_management_menus.sql](../sql/V019__retire_password_management_menus.sql) | 移除旧改密菜单、角色权限和登录提示配置；保留历史数据 |
+| [V020__fortress_manual_login_grants.sql](../sql/V020__fortress_manual_login_grants.sql) | 允许授权记录的账号为空，表示独立的手动登录授权；补充入口外键 |
+| [V021__restore_password_policy.sql](../sql/V021__restore_password_policy.sql) | 恢复历史数据库中的密码策略字典；不恢复改密接口或远端改密 |
+| [V022__untyped_rule_groups.sql](../sql/V022__untyped_rule_groups.sql) | 移除规则组类型，保留已有规则项的类型和角色绑定；部署新版规则管理前执行一次 |
+| [V023__unified_session_audit.sql](../sql/V023__unified_session_audit.sql) | 创建公共审计表并删除 SSH、数据库和桌面的旧事件表，不迁移旧事件；部署新版前停写执行 |
+| [V024__protocol_plugin_registration.sql](../sql/V024__protocol_plugin_registration.sql) | 移除资产入口的固定协议枚举约束，协议由后端注册表校验；现有资产与审计数据不修改 |
+| [V025__host_terminal_workspace.sql](../sql/V025__host_terminal_workspace.sql) | 按用户保存终端偏好、命令片段和收藏；SSH 会话增加成功连接时间，用于最近连接 |
+| [V026__workbench_terminal_menu.sql](../sql/V026__workbench_terminal_menu.sql) | 运维工作台增加「运维终端」菜单，并继承「我的资产」的角色授权 |
+| [V027__fortress_audit_dictionaries.sql](../sql/V027__fortress_audit_dictionaries.sql) | 新增审计事件阶段和结果字典，可在字典管理中维护显示标签；不修改审计记录 |
+| [V028__fortress_approval_windows.sql](../sql/V028__fortress_approval_windows.sql) | 登录审批增加授权时段和使用次数等信息 |
+| [V029__terminal_protocol_recents.sql](../sql/V029__terminal_protocol_recents.sql) | 数据库和远程桌面会话记录成功连接时间，用于运维终端的最近连接 |
+| [V030__credential_key_state.sql](../sql/V030__credential_key_state.sql) | 单一当前主密钥标识与认证校验记录（不保存主密钥），升级时必须使用原主密钥 |
+| [V031__schema_comments.sql](../sql/V031__schema_comments.sql) | 补齐业务表和字段注释 |
+| [V032__retire_monitor_menus.sql](../sql/V032__retire_monitor_menus.sql) | 删除服务监控、缓存监控、缓存列表菜单及其角色授权 |
+| [V033__web_sftp.sql](../sql/V033__web_sftp.sql) | 资源授权的文件权限、WEB_SFTP 会话类型和文件审计；存量授权默认关闭 |
+| [V034__desktop_exchange.sql](../sql/V034__desktop_exchange.sql) | 桌面账号的剪贴板上传、剪贴板下载和 RDP 交换盘授权，均默认关闭 |
 
 ## 首次配置与使用
 
-1. 设置数据库、Redis、Token 密钥、初始管理员密码与稳定的凭据主密钥，启动后端与前端。
-2. 用初始管理员登录。在“资源管理 / 资产管理”创建资产，填写 IPv4 或 IPv6 字面地址、协议和端口；系统同时建立初始 IP 与入口。
-3. 在资产的“IP 与入口”维护其他 IP 和入口。当前允许建立 SSH、MySQL、PostgreSQL、Redis、RDP、VNC 入口；已有入口的协议不能更改。RDP 可保存域参数，桌面入口按 DESKTOP.md 设置策略。
-4. 在“托管账号”选择资产和入口，填写目标账号、密码及该协议的参数。MySQL、PostgreSQL 必须填写数据库；Redis 参数按模式填写。编辑时密码留空保留原值，参数勾选“整体替换”才更新；已保存的明文不会回填。
-5. 在“资源授权”创建堡垒机角色，添加已启用的平台用户，并授权完整的入口、IP 与托管账号组合。每个账号生成一条完整授权，可分别撤销。
-6. 普通用户还需通过“系统管理 / 角色管理”获得“我的资产”的菜单权限。平台菜单角色与堡垒机角色相互独立；需要管理资源时再分配资产、账号或授权管理的菜单及写权限。
-7. 用户重新登录后，在“我的资产”核对授权目标与可用账号。平台管理员若要使用资产，也要添加到堡垒机角色并获得显式资源授权。
+1. **分配菜单**：在「系统管理 → 角色管理」给平台用户分配需要的目录、页面和按钮。普通运维用户通常从「运维工作台 → 我的资产」或「运维终端」进入。平台角色只决定可见页面和可执行的管理操作。
+2. **建主机与入口**：在「资源管理 → 资产管理」选择「新增主机」，填写名称和 IPv4 / IPv6 地址，选择主机协议、确认端口，点击「保存并继续」。更换 IP 后须核对新 IP 的授权。每个入口对应一种协议，已有入口不能直接更改协议。SSH 文件功能还须登记可信指纹。
+3. **选登录方式**：在「账号管理 → 托管账号」维护目标账号和协议参数；MySQL / PostgreSQL 需要初始数据库。可以不保存密码，连接时再输入。编辑时密码留空保留原值，不会清空；托管账号不能跨入口移动或共享。手动输入账号密码是另一种授权。
+4. **授权目标**：在「资源管理 → 资源授权」选择堡垒机角色，在「用户授权」添加成员，在「资产授权」选择入口、指定 IP 或全部 IP、托管账号或手动登录。管理员也不例外。只在需要时开启文件、剪贴板或交换盘权限。
+5. **配置策略**：在「资源管理 → 规则管理」维护规则，按需在角色的「规则授权」绑定。先用普通用户验证登录时段、审批人和命令限制，见[授权与审批](ACCESS.md)。
+6. **连接并复核**：用户重新登录，选择资产和账号，按需在「审批中心 → 登录审批」跟踪申请。连接后在「运维审计 → 会话审计」按协议查看记录。工作台的分组、收藏和最近连接不赋予额外权限。
 
-“运维工作台 / 运维终端”与“我的资产”使用同一份授权入口。SSH、MySQL、PostgreSQL、Redis、RDP 和 VNC 可在终端各自的会话标签中打开，账号和审批校验保持不变。分组、收藏、最近连接仅显示当前仍有权限的入口；最近连接只记录成功建立的会话。
+### 常见问题
 
-禁用角色、用户、资产、IP 或入口后，其目标不会继续出现在授权结果中。移除成员、撤销授权或删除账号会阻止后续凭据执行。SSH 网页与原生会话在输入前和每 2 秒重查；撤权、禁用、登出或策略版本变化会终止受影响会话。
+| 现象 | 先检查 |
+|---|---|
+| 看不到页面 | 平台角色是否有目录及页面权限，菜单变更后是否重新登录 |
+| 看得到页面但没有目标或账号 | 堡垒机成员、角色和资产是否启用，入口、IP 与账号是否在同一条有效授权内 |
+| 能登录但不能传文件 | SSH 指纹、根目录与操作权限；桌面检查账号方向授权、目标重定向策略，VNC 另查同机 SSH 授权 |
+| 查看不到他人会话或不能关闭 | 查看全部和关闭他人会话是独立的协议权限，统一菜单不合并这些权限 |
 
-删除资产会同时删除其 IP、入口、托管账号及关联授权；页面会要求确认。单独删除入口前需先删除其账号，单独删除 IP 前需先更换引用该 IP 的入口默认 IP。删除角色会清理成员和授权。
-
-## 存储部署范围
-
-当前部署需要 MySQL、Redis 与本地持久化文件目录，不需要部署 ClickHouse 或 MinIO。SSH 与数据库会话和命令审计在 MySQL 中，完整终端录像在 PANORAGATE_SSH_RECORDING_PATH 指定的目录中；备份数据库不会自动包含这些录像。该目录需要在升级或重建应用后继续保留，并位于平台公共文件目录及 Web 静态目录之外。
-
-后续协议审计统一迁入 MySQL；旧 CK 审计历史和 MinIO 录像尚未导入，也没有自动转换器。对象存储将按多节点共享或独立归档需求评估为可选扩展，当前未实现适配。
-
-当前提供单文件与目录总量限制、磁盘空闲保护、服务日志预警及默认关闭的到期录像清理；MySQL 会话和命令审计不会随录像清理删除。已提供离线备份、校验和新库/新目录恢复工具，使用方法及真实环境验收边界见 [存储操作说明](STORAGE.md)。升级 V007 后重新登录以刷新存储查看权限。
+删除资产会连带删除其 IP、入口、托管账号和关联授权。单删入口须先删除其账号，单删 IP 须先更换引用它的默认 IP。删除角色会清理成员和授权。历史审计不随资产删除。
 
 ## 凭据与备份恢复
 
@@ -76,37 +103,12 @@ V001 至 V014 为一次性版本变更，不可重复执行；V015、V016 和 V0
 
 每个账号随机生成独立 SM4 数据密钥，密码、参数和数据密钥分别使用 SM4-GCM 加密。版本标记为 `pg1:`；认证数据绑定账号 ID 与字段用途，防止密文跨账号或跨字段替换。查询响应不包含密文、密钥或解密参数。
 
-备份需要分别保管：完整数据库、对应主密钥、部署配置，SSH cast 录像持久目录，以及原生入口固定主机私钥和对应公钥。原生主机私钥单独受控备份，不能存入平台公共文件目录；重装后恢复同一密钥，并从可信渠道核对指纹。恢复到隔离环境时使用该备份对应的同一主密钥，核对账号配置标记，再通过 SSH 接入链路完成一次真实使用与回放验收。只有数据库而没有主密钥无法恢复托管凭据。
-
 Docker 部署提供离线手动轮换命令。V030 记录单一当前 `kek_id` 与认证密文检查；一次事务内验证全部托管凭据并重包 DEK，不修改密码和参数密文。主密钥文件原子切换，受保护的待处理日志支持数据库提交后、文件切换前的中断恢复。操作步骤、备份要求和失败处置见 [Docker 部署与密钥管理](DOCKER.md)。不得直接替换主密钥来“轮换”。历史明文或旧版固定密钥密文不会自动解密。
 
-没有设置密码的账号可在创建时留空；编辑时空密码表示保留，当前没有清空已保存密码的独立操作。账号不能跨入口移动或共享，需重新创建并重新授权。
-
-## 接口与验收边界
-
-管理接口位于 `/fortress/assets`、`/fortress/accounts`、`/fortress/roles`；当前用户资源接口为 `/fortress/my/targets`、`/fortress/my/accounts`。身份由已验证 Token 提供，客户端传入用户 ID 不参与授权。账号密码只接受写入，没有 HTTP 明文读取或解密接口。
-
-本批已提供 SQL、管理页面和自动化验证。真实 MySQL、Redis、浏览器登录、国产数据库/操作系统适配、备份恢复及旧数据转换仍需目标环境验收，详见 VALIDATION.md。
+只有数据库而没有对应主密钥，无法恢复托管凭据。数据库也不包含本地录像。请按[隔离恢复演练](STORAGE.md#隔离恢复演练)验证数据库、密钥、两份录像和平台文件能配套使用。
 
 ## 移除改密后的升级注意
 
-若旧版曾启用改密，升级前先用旧版本核对此前结果不明的操作，结束所有未完成的改密任务并确认没有遗留凭据锁（若存在 `pg_password_change_guard` 表，其记录数应为 0）。停写备份后执行 V019，再部署新后端与前端并重新登录。V019 不删除历史表和任何密码，不会修改远端账号。旧表不再被开源版使用。若不需保留在库中，且确认没有依赖这些表的旧版/商业版服务或任务，可在停写、备份历史数据后手动执行 [旧改密表清理 SQL](../deploy/sql/drop_legacy_password_change_tables.sql)。该脚本只清理 `pg_password_change`、`pg_password_change_event` 和 `pg_password_change_guard`，锁表非空时不清理；新库无须执行。
+若旧版曾启用改密，升级前先用旧版本核对此前结果不明的操作，结束所有未完成的改密任务并确认没有遗留凭据锁（若存在 `pg_password_change_guard` 表，其记录数应为 0）。停写备份后按顺序执行 V019 和其余缺失迁移，再部署新后端与前端并重新登录。V019 不删除历史表和任何密码，不会修改远端账号。旧表不再被免费版使用。若不需保留在库中，且确认没有依赖这些表的旧版/商业版服务或任务，可在停写、备份历史数据后手动执行 [旧改密表清理 SQL](../deploy/sql/drop_legacy_password_change_tables.sql)。该脚本只清理 `pg_password_change`、`pg_password_change_event` 和 `pg_password_change_guard`，锁表非空时不清理；新库无须执行。
 
-未绑定凭据快照的旧 SSH 登录审批仍需重新申请。托管账号编辑只更新 PanoraGate 保存的凭据。
-
-## 桌面升级注意
-
-V010 后重新登录刷新“桌面会话/桌面审批”菜单。社区 RDP/VNC 的凭据代连、键鼠、审批、审计、录像及运行条件见 [桌面运维](DESKTOP.md)。PANORAGATE_DESKTOP_RECORDING_PATH 必须是独立私有持久目录，默认 ./recordings/desktop；连同 SSH 录像和同一凭据主密钥分别备份。桌面录像没有自动清理，SSH 容量页面及保留清理不管理桌面目录。备份工具已升级 v2，命令需提供 --desktop-recordings；已有旧备份按 STORAGE.md 的兼容规则处理。
-
-
-## 网页桌面图形链路升级，2026-11-23
-
-本批无新增 SQL，要求此前已升级到 V014。停接新的桌面会话，等待现有会话结束及后台录像任务退出，分别备份数据库、SSH 与整个桌面录像目录后更新。同步交付的后端 JAR 与前端 dist 必须配套部署；重启后端后刷新前端，重新建立桌面连接。不要在仍有连接时只替换 Worker 或 JNI。
-
-新会话采用 SMRG / SMVA 源审计和独立 JVM 生成 MP4，部署账号必须能执行同一 JDK 的 java 并写入私有临时目录。两协议的运行自检、配额、恢复状态和平台边界见 [网页桌面文档](DESKTOP.md)。旧 RDP SMRR / VNC MP4 保持可读；新源文件不自动删除，备份要包含 native 子目录，不能只复制 .mp4。
-
-## 规则字典
-
-规则类型、命令协议、匹配方式、星期、时区、日期模式、快捷特殊字符及各协议的常用/高危命令均从平台字典读取。在“系统管理 → 字典管理”搜索“堡垒机”维护，无须编辑 JSON。升级与维护方式见 [规则字典维护](RULE-DICTIONARIES.md)。
-
-资产系统类型改为 `fortress_system_type` 字典选择，维护方式见 [资产字典说明](ASSET-DICTIONARIES.md)。
+编辑托管账号只更新 PanoraGate 保存的凭据，不修改远端密码。

@@ -2,9 +2,9 @@
 
 ## 1. 部署范围
 
-当前 Compose 面向 **Linux 根用户模式 Docker Engine（Docker Compose v2）、单节点、独立 MySQL 8.4 与 Redis 7.4**。从源码构建后端 JDK 21 镜像和 Vue/nginx 镜像。宿主机必须支持 POSIX 文件权限、同一文件系统内的原子重命名及跨进程文件锁。不要将数据目录放在不支持这些语义的网络文件系统上。rootless Docker、用户命名空间 UID 重映射和 Docker Desktop 文件共享需另行适配权限与锁；当前不声明已验收。Linux 原生 RDP/VNC、媒体依赖及发行许可边界见 [DESKTOP.md](DESKTOP.md)、[UPSTREAM.md](UPSTREAM.md)。
+当前 Compose 面向 **Linux 根用户模式 Docker Engine（Docker Compose v2）、单节点、独立 MySQL 8.4 与 Redis 7.4**。从源码构建后端 JDK 21 镜像和 Vue/nginx 镜像。宿主机必须支持 POSIX 文件权限、同一文件系统内的原子重命名及跨进程文件锁。不要将数据目录放在不支持这些语义的网络文件系统上。rootless Docker、用户命名空间 UID 重映射和 Docker Desktop 文件共享需另行适配权限与锁；当前不声明已验收。Linux 原生 RDP/VNC、媒体依赖及发行许可边界见 [DESKTOP.md](DESKTOP.md)、[第三方来源与声明](../README.md#第三方来源与声明)。
 
-服务默认仅向宿主机回环地址发布网页端口 8088，MySQL、Redis、后端端口不直接对外发布。生产环境在外层配置 HTTPS 反向代理，并设置 `PANORAGATE_WEB_ORIGINS` 为实际浏览器 Origin（包含协议及非默认端口，不含尾随 `/`）。非敏感部署变量可按需通过宿主机环境或 Compose `.env` 配置，**不要把实际密钥写进 `.env`、Compose 文件、Dockerfile、构建参数、前端或源码**。
+服务默认仅向宿主机回环地址发布网页端口 8088，MySQL、Redis、后端端口不直接对外发布。生产环境可使用现有 HTTPS 反向代理或下方的内置 HTTPS 叠加配置，并设置 `PANORAGATE_WEB_ORIGINS` 为实际浏览器 Origin（包含协议及非默认端口，不含尾随 `/`）。非敏感部署变量可按需通过宿主机环境或 Compose `.env` 配置，**不要把实际密钥写进 `.env`、Compose 文件、Dockerfile、构建参数、前端或源码**。
 
 | 环境变量 | 默认值 | 用途 |
 |---|---|---|
@@ -13,6 +13,31 @@
 | `PANORAGATE_HTTP_PORT` | `8088` | 网页端口 |
 | `PANORAGATE_WEB_ORIGINS` | `http://localhost:8088,http://127.0.0.1:8088` | WebSocket/连接票据允许的网页 Origin |
 | `PANORAGATE_RDP_ENABLED` / `PANORAGATE_VNC_ENABLED` | `true` | 可在未验收的 Linux 原生环境按需关闭协议 |
+
+构建镜像前如需桌面功能，请先准备匹配的[原生构件](DESKTOP.md#原生构件与验收)。Docker 构建上下文排除 `target/`，仅在本机 Maven 输出目录生成文件不会带入镜像。没有准备好时，在 Compose 环境中将上述两个协议开关设为 `false`。
+
+### 免费版入口和网络
+
+基础部署只启动 `web`、`server`、`mysql`、`redis`。`web` 内的 Nginx 同时负责 Vue、`/prod-api/`、SSH/桌面 WebSocket 及大文件流，后端目标固定为 `server:8080`。`web` 文件系统只读，运行时 PID 和缓存使用临时内存挂载。详见[容器拓扑与扩展边界](ARCHITECTURE.md#免费版容器拓扑)。无需安装第二个 Nginx、OpenResty 或云浏览器，勿将 `deploy/docker/extensions` 中的设计示例用于启动。
+
+| 部署方式 | 对外入口 | Compose 选择 |
+|---|---|---|
+| 本机体验 / 同机外层反代 | 默认 `127.0.0.1:8088` → `web:80` | 仅 `compose.yml`，沿用原命令 |
+| `web` 直接终止 HTTPS | 默认 `127.0.0.1:443` → `web:443` | `compose.yml` + `compose.https.yml`，只发布 HTTPS |
+
+**已有 HTTPS 网关**：保持基础部署，将整站转发到网页端口，而不是直接访问 Spring Boot。保留浏览器 Host（含非默认端口）、Origin、WebSocket Upgrade 与子协议头；不要记录票据头。为大文件路径同步调整外层请求大小、缓冲和超时。外层若不在同一宿主机，需将 `PANORAGATE_HTTP_BIND` 改为受保护的内网地址并限制来源。审计地址边界见[认证与文件边界](ARCHITECTURE.md#认证与文件边界)。
+
+**由容器直接终止 HTTPS**：需 Docker Compose **2.24.4+**，使用 `!override` 替换端口而非追加。准备源码目录外的专用证书目录，只包含 `fullchain.pem` 和 `privkey.pem`，不要挂载整套证书仓库。私钥限制为部署管理员可读，证书域名需与浏览器地址一致。以下是示例 `.env`（替换域名、监听地址和目录；不是给开发环境加载的 `.env.example`）：
+
+```dotenv
+COMPOSE_FILE=compose.yml:compose.https.yml
+PANORAGATE_TLS_DIR=/etc/panoragate/tls
+PANORAGATE_HTTPS_BIND=127.0.0.1
+PANORAGATE_HTTPS_PORT=443
+PANORAGATE_WEB_ORIGINS=https://gate.example.com
+```
+
+按需改为宿主机实际服务 IP；非 443 端口须同时写入 Origin。`docker compose config --quiet` 检查合并，`docker compose config --services` 应只显示四个常驻服务。后续初始化、升级、维护都在同一工程根目录使用同一份 `.env`，或每次都显式传 `-f compose.yml -f compose.https.yml`。HTTPS 模式不发布 HTTP，不提供 HTTP 跳转，不自动申请证书。续期替换证书后用 `docker compose exec web nginx -t && docker compose exec web nginx -s reload` 验证并重载。
 
 ## 2. 首次安装（仅新部署）
 
@@ -59,11 +84,13 @@ sudo sh deploy/docker/init.sh
 **启动前将原始主密钥单独安全备份**，不要与数据库 dump 放在同一份备份或同一个访问控制边界内。数据库备份单独保存并进行恢复验证。然后启动：
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build --wait --wait-timeout 240
 docker compose ps
 ```
 
-MySQL 官方镜像只在全新空数据目录首次启动时按文件名执行 `sql/V001` 至 `V031`。旧库升级不自动执行迁移。MySQL 与 Redis 的健康检查成功后后端启动；后端缺少有效主密钥或 V030 校验不通过会退出。第一次网页登录用户名为 `admin`。初始化密码文件由管理员在宿主机通过受控终端读取（不要粘贴到聊天、日志或屏幕共享中）：
+检查四个服务均为 `healthy`。MySQL 与 Redis 就绪后启动 Java，Java 容器本机 `GET /` 成功后启动 Nginx，Nginx 在本机检查网页首页。探测不创建验证码或登录会话，也不代表运维目标、原生桌面组件已经可用。如启动超时，检查 `docker compose ps -a` 和 `docker compose logs --tail=80 server web`，不要重新初始化密钥。通过实际网页入口访问 `/prod-api/getInfo`，未登录时应返回 HTTP 401；如果得到 HTML，检查 API 转发路径。
+
+MySQL 官方镜像只在全新空数据目录首次启动时按文件名执行挂载的 [SQL 脚本](../sql/)。旧库升级不自动执行迁移。MySQL 与 Redis 的健康检查成功后后端启动；后端缺少有效主密钥或 V030 校验不通过会退出。第一次网页登录用户名为 `admin`。初始化密码文件由管理员在宿主机通过受控终端读取（不要粘贴到聊天、日志或屏幕共享中）：
 
 ```sh
 sudo cat /opt/panoragate/secrets/server/PANORAGATE_BOOTSTRAP_ADMIN_PASSWORD
@@ -80,7 +107,9 @@ V030 增加 `pg_credential_key_state` 单行元数据表，保存非秘密的 UU
 - 单个账号密文可能独立损坏；实际凭据使用与离线轮换继续校验其数据完整性。
 - Docker 后端在生命周期内持有 `credential-key.lock` 的共享锁，轮换容器需获取独占锁。锁文件是稳定对象，禁止删除、替换或通过不同部署根目录绕过。
 
-已有部署先停写备份，按顺序补齐所有未执行的迁移，再使用原来的主密钥启动。已执行完 V030 的库，只需用 `utf8mb4` 连接执行 `sql/V031__schema_comments.sql` 补齐表和字段注释。**不可用新主密钥替换旧主密钥试图重新初始化**。
+**从旧版单网络 Compose 升级**：保留原项目名、部署根目录和密钥。备份后在维护窗口更新 Compose 并执行 `docker compose up -d --build --wait --wait-timeout 240`，网络变化会重建相关容器、断开在线会话。若有独立脚本依赖原 `default` 网络，请改为受控维护入口；不要为了兼容把数据库端口发布到公网。此次网络改造本身没有新增 SQL。
+
+已有部署按[数据库升级清单](OPERATIONS.md#数据库初始化与追加升级)停写、备份并补齐缺失迁移，使用原来的主密钥启动，重新登录刷新菜单。**不可用新主密钥替换旧主密钥试图重新初始化**。RDP 交换盘使用容器内独立的 1 GiB tmpfs，见[桌面交换](DESKTOP.md#剪贴板与文件传输)。
 
 ## 4. 手动主密钥轮换
 
@@ -147,4 +176,4 @@ docker compose up -d --force-recreate server
 - 若迁移到全新的 Docker 目录，在尚未导入旧数据库、启动后端或产生任何托管账号时可以先创建空部署的目录结构与 DB/Redis 连接配置。导入旧库前，用安全文件复制方式保留旧库的**原始主密钥**到新部署的对应密钥文件（保持 UID/GID 10001、0600），不要使用初次生成的另一把主密钥。旧库中 V030 的 ID 和认证数据必须原样保留，若尚未有 V030 则先执行迁移。具体数据库恢复仍须按 [STORAGE.md](STORAGE.md) 在隔离空目标演练，不允许覆盖正在使用的数据库。新 Token 密钥可保留以使用户重新登录。
 - 管理员密码初始化值仅用于首个尚未设置密码的 `admin`，恢复的数据库如果已设置密码，不会被它覆盖。
 
-本次实现不自动尝试连接原本机数据库、不导入原本机密钥到容器、不轮换任何已运行环境中的密钥。已在 WSL Linux / Docker Compose 临时项目验证 POSIX 权属及跨进程锁、全部 SQL 的首次导入、MySQL 8.0 / Redis 7.0（本机缓存镜像）的健康检查以及真实 MySQL 合成账号手动轮换；默认 MySQL 8.4 / Redis 7.4、完整后端/前端镜像构建及真实目标协议、备份恢复仍需目标环境验收。复现合成测试可在具备 JDK 21、Python 3 及上述缓存镜像的隔离 Linux 宿主机执行 `sudo python3 deploy/tests/docker_key_smoke.py --docker`（仅创建唯一测试项目，不拉取镜像）。
+密钥初始化、文件锁和轮换可用[隔离测试脚本](DEVELOPMENT.md#自动化检查)验证。脚本使用的缓存镜像不代表默认 Compose 版本；正式部署仍需完成镜像构建、目标连接与隔离恢复验收。

@@ -8,15 +8,15 @@
       </el-tabs>
       <el-tag v-if="query.scope === 'mine' && historyTarget" class="pg-history-target" type="info" closable @close="clearHistoryTarget">资产：{{ historyLabel }}</el-tag>
       <div class="pg-list-toolbar">
-        <el-radio-group v-if="query.scope !== 'pending'" v-model="query.status" aria-label="审批状态">
-          <el-radio-button value="">全部</el-radio-button>
-          <el-radio-button v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</el-radio-button>
-        </el-radio-group>
         <div class="pg-list-filters">
-          <ProtocolFilter v-model="query.protocol" :purpose="query.scope === 'mine' ? undefined : 'approve'" />
           <el-input v-model="query.keyword" clearable prefix-icon="Search" placeholder="搜索资产、IP、账号或原因" maxlength="100" @keyup.enter="reset" />
-          <el-button icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+          <el-radio-group v-if="query.scope !== 'pending'" v-model="query.status" aria-label="审批状态">
+            <el-radio-button value="">全部</el-radio-button>
+            <el-radio-button v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</el-radio-button>
+          </el-radio-group>
+          <ProtocolFilter v-model="query.protocol" :purpose="query.scope === 'mine' ? undefined : 'approve'" />
         </div>
+        <el-button class="login-approval-refresh" icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
       <ListTable :data="rows" v-loading="loading" :row-key="row => row.source + ':' + row.id">
         <el-table-column prop="userId" label="申请人 ID" width="105" />
@@ -121,5 +121,6 @@ onDeactivated(stopRefresh)
 onBeforeUnmount(stopRefresh)
 </script>
 <style scoped>
+.login-approval-refresh { margin-inline-start: auto; }
 .pg-history-target { margin: 0 0 10px; }
 </style>

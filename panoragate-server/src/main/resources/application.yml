@@ -43,8 +43,7 @@ spring:
           max-wait: 2s
 logging:
   level:
-    com.ruoyi: info
-    com.panoragate: info
+    com.panora.gate: info
     org.springframework: warn
 user:
   password:
@@ -56,7 +55,7 @@ token:
   secret: ${PANORAGATE_TOKEN_SECRET:}
   expireTime: 30
 mybatis:
-  typeAliasesPackage: com.ruoyi.**.domain,com.panoragate.**.domain
+  typeAliasesPackage: com.panora.gate.**.domain
   mapperLocations: classpath*:mapper/**/*Mapper.xml
   configLocation: classpath:mybatis/mybatis-config.xml
 pagehelper:
@@ -82,6 +81,12 @@ panoragate:
     recording-max-bytes: ${PANORAGATE_DESKTOP_RECORDING_MAX_BYTES:536870912}
     recording-total-max-bytes: ${PANORAGATE_DESKTOP_RECORDING_TOTAL_MAX_BYTES:10737418240}
     recording-min-free-bytes: ${PANORAGATE_DESKTOP_RECORDING_MIN_FREE_BYTES:268435456}
+  sftp:
+    max-bytes: ${PANORAGATE_SFTP_MAX_BYTES:1073741824}
+    per-session: ${PANORAGATE_SFTP_PER_SESSION:2}
+    per-user: ${PANORAGATE_SFTP_PER_USER:5}
+    global-limit: ${PANORAGATE_SFTP_GLOBAL_LIMIT:30}
+    idle-seconds: ${PANORAGATE_SFTP_IDLE_SECONDS:120}
   ssh:
     allowed-origins: ${PANORAGATE_WEB_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088}
     recording-directory: ${PANORAGATE_SSH_RECORDING_PATH:./recordings/ssh}
@@ -106,13 +111,32 @@ fortress:
       enabled: ${PANORAGATE_RDP_ENABLED:true}
       web-frame-pacing-enabled: false
       accept-untrusted-certificates: false
-      clipboard-enabled: false
-      file-transfer-enabled: false
+      clipboard-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_ENABLED:true}
+      clipboard-upload-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_UPLOAD:true}
+      clipboard-download-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_DOWNLOAD:true}
+      clipboard-max-chars: 16384
+      clipboard-audit-enabled: true
+      clipboard-audit-content-enabled: false
+      file-transfer-enabled: ${PANORAGATE_RDP_DRIVE_ENABLED:true}
+      file-transfer-upload-enabled: ${PANORAGATE_RDP_DRIVE_UPLOAD:true}
+      file-transfer-download-enabled: ${PANORAGATE_RDP_DRIVE_DOWNLOAD:true}
+      file-transfer-directory: ${PANORAGATE_RDP_DRIVE_PATH:./recordings/rdp-transfer}
+      file-transfer-drive-name: PGFiles
+      file-transfer-max-file-bytes: ${PANORAGATE_RDP_FILE_MAX_BYTES:104857600}
+      file-transfer-max-session-bytes: ${PANORAGATE_RDP_SESSION_MAX_BYTES:524288000}
+      file-transfer-max-files: 100
+      file-transfer-audit-enabled: true
+      file-transfer-cleanup-on-close: true
     vnc:
       enabled: ${PANORAGATE_VNC_ENABLED:true}
       allow-insecure-no-auth: false
-      clipboard-enabled: false
-      extended-clipboard-enabled: false
+      clipboard-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_ENABLED:true}
+      clipboard-upload-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_UPLOAD:true}
+      clipboard-download-enabled: ${PANORAGATE_DESKTOP_CLIPBOARD_DOWNLOAD:true}
+      clipboard-max-chars: 16384
+      clipboard-audit-enabled: true
+      clipboard-audit-content-enabled: false
+      extended-clipboard-enabled: true
       recording-enabled: true
       recording-required: true
       recording-max-bytes: 536870912

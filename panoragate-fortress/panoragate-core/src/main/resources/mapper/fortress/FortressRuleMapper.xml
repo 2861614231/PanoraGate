@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.panoragate.fortress.mapper.FortressRuleMapper">
-  <select id="groups" resultType="com.panoragate.fortress.rules.RuleModels$Group">
+<mapper namespace="com.panora.gate.fortress.mapper.FortressRuleMapper">
+  <select id="groups" resultType="com.panora.gate.fortress.rules.RuleModels$Group">
     SELECT g.*,COUNT(r.id) AS rule_count,COUNT(CASE WHEN r.enabled=1 THEN 1 END) AS enabled_rule_count
     FROM pg_fortress_rule_group g LEFT JOIN pg_fortress_rule r ON r.group_id=g.id
     GROUP BY g.id ORDER BY g.priority,g.group_name,g.id
   </select>
-  <select id="group" resultType="com.panoragate.fortress.rules.RuleModels$Group">SELECT * FROM pg_fortress_rule_group WHERE id=#{id}</select>
+  <select id="group" resultType="com.panora.gate.fortress.rules.RuleModels$Group">SELECT * FROM pg_fortress_rule_group WHERE id=#{id}</select>
   <insert id="insertGroup">INSERT INTO pg_fortress_rule_group(id,group_name,enabled,priority,remark,created_by,updated_by) VALUES(#{id},#{groupName},#{enabled},#{priority},#{remark},#{createdBy},#{updatedBy})</insert>
   <update id="updateGroup">UPDATE pg_fortress_rule_group SET group_name=#{groupName},enabled=#{enabled},priority=#{priority},remark=#{remark},revision=revision+1,updated_by=#{updatedBy},updated_at=CURRENT_TIMESTAMP WHERE id=#{id}</update>
   <update id="updateGroupRevision">UPDATE pg_fortress_rule_group SET revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE id=#{id}</update>
   <delete id="deleteGroup">DELETE FROM pg_fortress_rule_group WHERE id=#{id}</delete>
-  <select id="rules" resultType="com.panoragate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM pg_fortress_rule r JOIN pg_fortress_rule_group g ON g.id=r.group_id WHERE r.group_id=#{groupId} ORDER BY r.priority,r.rule_name</select>
-  <select id="rule" resultType="com.panoragate.fortress.rules.RuleModels$Rule">SELECT * FROM pg_fortress_rule WHERE id=#{id}</select>
+  <select id="rules" resultType="com.panora.gate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM pg_fortress_rule r JOIN pg_fortress_rule_group g ON g.id=r.group_id WHERE r.group_id=#{groupId} ORDER BY r.priority,r.rule_name</select>
+  <select id="rule" resultType="com.panora.gate.fortress.rules.RuleModels$Rule">SELECT * FROM pg_fortress_rule WHERE id=#{id}</select>
   <insert id="insertRule">INSERT INTO pg_fortress_rule(id,group_id,rule_name,rule_type,rule_content,enabled,priority) SELECT #{id},g.id,#{ruleName},#{ruleType},#{ruleContent},#{enabled},#{priority} FROM pg_fortress_rule_group g WHERE g.id=#{groupId}</insert>
   <update id="updateRule">UPDATE pg_fortress_rule SET rule_name=#{ruleName},rule_content=#{ruleContent},enabled=#{enabled},priority=#{priority},updated_at=CURRENT_TIMESTAMP WHERE id=#{id} AND group_id=#{groupId}</update>
   <delete id="deleteRule">DELETE FROM pg_fortress_rule WHERE id=#{id} AND group_id=#{groupId}</delete>
-  <select id="globalRules" resultType="com.panoragate.fortress.rules.RuleModels$GlobalRule">SELECT * FROM pg_fortress_global_rule ORDER BY rule_type,priority,rule_name</select>
+  <select id="globalRules" resultType="com.panora.gate.fortress.rules.RuleModels$GlobalRule">SELECT * FROM pg_fortress_global_rule ORDER BY rule_type,priority,rule_name</select>
   <delete id="deleteAllGlobalRules">DELETE FROM pg_fortress_global_rule</delete>
   <insert id="insertGlobalRule">INSERT INTO pg_fortress_global_rule(id,rule_name,rule_type,rule_content,enabled,priority,updated_by) VALUES(#{id},#{ruleName},#{ruleType},#{ruleContent},#{enabled},#{priority},#{updatedBy})</insert>
-  <select id="bindings" resultType="com.panoragate.fortress.rules.RuleModels$Binding">
+  <select id="bindings" resultType="com.panora.gate.fortress.rules.RuleModels$Binding">
     SELECT b.group_id,b.priority,g.group_name,g.enabled AS group_enabled,COUNT(r.id) AS rule_count
     FROM pg_fortress_role_rule_group b JOIN pg_fortress_rule_group g ON g.id=b.group_id
     LEFT JOIN pg_fortress_rule r ON r.group_id=g.id AND r.enabled=1 WHERE b.role_id=#{roleId}
@@ -30,29 +30,29 @@
   <select id="lockRole" resultType="java.lang.Long">SELECT role_id FROM bus_fortress_role WHERE role_id=#{roleId} FOR UPDATE</select>
   <insert id="insertBinding">INSERT INTO pg_fortress_role_rule_group(role_id,group_id,priority) VALUES(#{roleId},#{groupId},#{priority})</insert>
   <select id="roleExists" resultType="int">SELECT COUNT(*) FROM bus_fortress_role WHERE role_id=#{roleId}</select>
-  <select id="rulesForUser" resultType="com.panoragate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM bus_fortress_role_user m JOIN bus_fortress_role br ON br.role_id=m.fortress_role_id AND br.status='0' JOIN pg_fortress_role_rule_group b ON b.role_id=br.role_id JOIN pg_fortress_rule_group g ON g.id=b.group_id AND g.enabled=1 JOIN pg_fortress_rule r ON r.group_id=g.id AND r.enabled=1 WHERE m.user_id=#{userId} ORDER BY b.priority DESC,g.priority,r.priority,r.id</select>
-  <select id="rulesForUserTarget" resultType="com.panoragate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM bus_fortress_role_user m JOIN bus_fortress_role br ON br.role_id=m.fortress_role_id AND br.status='0' JOIN pg_fortress_role_rule_group b ON b.role_id=br.role_id JOIN pg_fortress_rule_group g ON g.id=b.group_id AND g.enabled=1 JOIN pg_fortress_rule r ON r.group_id=g.id AND r.enabled=1 WHERE m.user_id=#{userId} AND EXISTS (SELECT 1 FROM bus_fortress_grant fg WHERE fg.role_id=br.role_id AND fg.endpoint_id=#{endpointId} AND (fg.asset_ip_id=#{ipId} OR (fg.asset_ip_id IS NULL AND fg.shared_ips=1))) ORDER BY b.priority DESC,g.priority,r.priority,r.id</select>
-  <select id="enabledGlobalRules" resultType="com.panoragate.fortress.rules.RuleModels$Rule">SELECT id,rule_name,rule_type,rule_content,enabled,priority FROM pg_fortress_global_rule WHERE enabled=1 ORDER BY priority,id</select>
+  <select id="rulesForUser" resultType="com.panora.gate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM bus_fortress_role_user m JOIN bus_fortress_role br ON br.role_id=m.fortress_role_id AND br.status='0' JOIN pg_fortress_role_rule_group b ON b.role_id=br.role_id JOIN pg_fortress_rule_group g ON g.id=b.group_id AND g.enabled=1 JOIN pg_fortress_rule r ON r.group_id=g.id AND r.enabled=1 WHERE m.user_id=#{userId} ORDER BY b.priority DESC,g.priority,r.priority,r.id</select>
+  <select id="rulesForUserTarget" resultType="com.panora.gate.fortress.rules.RuleModels$Rule">SELECT r.*,g.group_name FROM bus_fortress_role_user m JOIN bus_fortress_role br ON br.role_id=m.fortress_role_id AND br.status='0' JOIN pg_fortress_role_rule_group b ON b.role_id=br.role_id JOIN pg_fortress_rule_group g ON g.id=b.group_id AND g.enabled=1 JOIN pg_fortress_rule r ON r.group_id=g.id AND r.enabled=1 WHERE m.user_id=#{userId} AND EXISTS (SELECT 1 FROM bus_fortress_grant fg WHERE fg.role_id=br.role_id AND fg.endpoint_id=#{endpointId} AND (fg.asset_ip_id=#{ipId} OR (fg.asset_ip_id IS NULL AND fg.shared_ips=1))) ORDER BY b.priority DESC,g.priority,r.priority,r.id</select>
+  <select id="enabledGlobalRules" resultType="com.panora.gate.fortress.rules.RuleModels$Rule">SELECT id,rule_name,rule_type,rule_content,enabled,priority FROM pg_fortress_global_rule WHERE enabled=1 ORDER BY priority,id</select>
   <select id="roleIdsForUser" resultType="long">SELECT br.role_id FROM bus_fortress_role_user m JOIN bus_fortress_role br ON br.role_id=m.fortress_role_id AND br.status='0' WHERE m.user_id=#{userId}</select>
   <select id="activeUser" resultType="int">SELECT COUNT(*) FROM sys_user WHERE user_id=#{userId} AND status='0' AND del_flag='0'</select>
   <select id="authorizedTarget" resultType="int">
     SELECT CASE WHEN EXISTS (SELECT 1
-      <include refid="com.panoragate.fortress.mapper.FortressAccessMapper.authorizedJoins"/>
+      <include refid="com.panora.gate.fortress.mapper.FortressAccessMapper.authorizedJoins"/>
       AND e.id=#{endpointId} AND i.id=#{ipId}
       <choose>
-        <when test="accountId == @com.panoragate.fortress.account.ManualLogin@ACCOUNT_ID">AND g.account_id IS NULL</when>
+        <when test="accountId == @com.panora.gate.fortress.account.ManualLogin@ACCOUNT_ID">AND g.account_id IS NULL</when>
         <otherwise>AND c.id=#{accountId}</otherwise>
       </choose>
     ) THEN 1 ELSE 0 END
   </select>
-  <select id="commandApproval" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE id=#{id}</select>
-  <select id="pendingCommand" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE request_key=#{requestKey} AND status IN ('PENDING','APPROVED','REJECTED') AND expires_at&gt;#{now} ORDER BY created_at DESC LIMIT 1</select>
-  <select id="commandApprovalForKey" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE request_key=#{requestKey} AND status IN ('PENDING','APPROVED','REJECTED') AND expires_at&gt;#{now} ORDER BY created_at DESC LIMIT 1</select>
-  <select id="commandApprovalByIdAndKey" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE id=#{id} AND request_key=#{requestKey}</select>
+  <select id="commandApproval" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE id=#{id}</select>
+  <select id="pendingCommand" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE request_key=#{requestKey} AND status IN ('PENDING','APPROVED','REJECTED') AND expires_at&gt;#{now} ORDER BY created_at DESC LIMIT 1</select>
+  <select id="commandApprovalForKey" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE request_key=#{requestKey} AND status IN ('PENDING','APPROVED','REJECTED') AND expires_at&gt;#{now} ORDER BY created_at DESC LIMIT 1</select>
+  <select id="commandApprovalByIdAndKey" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE id=#{id} AND request_key=#{requestKey}</select>
   <insert id="insertCommandApproval">INSERT INTO pg_command_approval(id,request_key,applicant_id,applicant_name,reviewer_ids,session_id,endpoint_id,asset_ip_id,account_id,asset_name,host_address,account_name,protocol,command_text,rule_name,rule_revision,reason,status,expires_at) VALUES(#{id},#{requestKey},#{applicantId},#{applicantName},#{reviewerIds},#{sessionId},#{endpointId},#{assetIpId},#{accountId},#{assetName},#{hostAddress},#{accountName},#{protocol},#{commandText},#{ruleName},#{ruleRevision},#{reason},'PENDING',#{expiresAt})</insert>
-  <select id="commandApprovalsForReviewer" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE CONCAT(',',reviewer_ids,',') LIKE CONCAT('%,',CAST(#{reviewerId} AS CHAR),',%') ORDER BY CASE WHEN status='PENDING' AND expires_at&gt;#{now} THEN 0 ELSE 1 END,created_at DESC LIMIT 200</select>
-  <select id="commandApprovalsForAdmin" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval ORDER BY CASE WHEN status='PENDING' AND expires_at&gt;#{now} THEN 0 ELSE 1 END,created_at DESC LIMIT 200</select>
-  <select id="commandApprovalsForApplicant" resultType="com.panoragate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE applicant_id=#{applicantId} ORDER BY created_at DESC LIMIT 200</select>
+  <select id="commandApprovalsForReviewer" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE CONCAT(',',reviewer_ids,',') LIKE CONCAT('%,',CAST(#{reviewerId} AS CHAR),',%') ORDER BY CASE WHEN status='PENDING' AND expires_at&gt;#{now} THEN 0 ELSE 1 END,created_at DESC LIMIT 200</select>
+  <select id="commandApprovalsForAdmin" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval ORDER BY CASE WHEN status='PENDING' AND expires_at&gt;#{now} THEN 0 ELSE 1 END,created_at DESC LIMIT 200</select>
+  <select id="commandApprovalsForApplicant" resultType="com.panora.gate.fortress.rules.RuleModels$CommandApproval">SELECT * FROM pg_command_approval WHERE applicant_id=#{applicantId} ORDER BY created_at DESC LIMIT 200</select>
   <update id="decideCommandApproval">UPDATE pg_command_approval SET status=#{status},reviewer_id=#{reviewerId},decided_at=CURRENT_TIMESTAMP WHERE id=#{id} AND status='PENDING' AND expires_at&gt;#{now} AND applicant_id&lt;&gt;#{reviewerId} AND CONCAT(',',reviewer_ids,',') LIKE CONCAT('%,',CAST(#{reviewerId} AS CHAR),',%')</update>
   <update id="consumeCommandApproval">UPDATE pg_command_approval SET status='CONSUMED' WHERE id=#{id} AND request_key=#{requestKey} AND applicant_id=#{applicantId} AND session_id&lt;=&gt;#{sessionId} AND status='APPROVED' AND expires_at&gt;#{now}</update>
 </mapper>

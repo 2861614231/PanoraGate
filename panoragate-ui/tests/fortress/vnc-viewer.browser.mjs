@@ -63,7 +63,7 @@ const bundle = await build({
       args.path === 'vue-router' ? `export const useRoute=()=>({name:'connectVnc',params:{id:'local-ticket'},query:{width:'16',height:'16',name:'VNC Fixture'}});`
       : args.path.endsWith('?worker') ? `export default class extends Worker {constructor(){super('/worker.js')}}`
       : args.path.includes('/auth') ? `export const getToken=()=> 'fixture';`
-      : `export const desktopTicket=data=>{window.ticketRequest=data;return Promise.resolve({data:{ticket:'fixture-ticket'}})};`
+      : `export const desktopTicket=data=>{window.ticketRequest=data;return Promise.resolve({data:{ticket:'fixture-ticket'}})};export const driveList=async()=>({data:[]}), driveUpload=async()=>{}, driveDownload=async()=>{};`
     }))
     builder.onResolve({ filter: /^@\// }, args => ({ path: path.join(ui, 'src', args.path.slice(2)) + '.js' }))
     builder.onLoad({ filter: /\.vue$/ }, async args => {

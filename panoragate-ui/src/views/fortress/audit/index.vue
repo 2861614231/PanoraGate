@@ -6,9 +6,8 @@
           <ProtocolFilter v-model="query.protocol" />
           <el-select v-model="query.status" aria-label="会话状态" placeholder="全部状态" style="width: 150px"><el-option label="全部状态" value="" /><el-option v-for="(label, value) in states" :key="value" :label="label" :value="value" /></el-select>
           <el-input v-model="query.keyword" prefix-icon="Search" clearable placeholder="搜索资产、IP、账号或用户名" maxlength="100" @keyup.enter="reset" />
-          <el-button icon="Refresh" :loading="loading" @click="load">刷新</el-button>
         </div>
-        <el-button v-if="canViewStorage" icon="FolderOpened" @click="showStorage">录像存储</el-button>
+        <el-button class="audit-refresh" icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
       <ListTable :data="rows" v-loading="loading" :row-key="row => row.source + ':' + row.id">
         <el-table-column prop="id" label="会话编号" min-width="275" show-overflow-tooltip />
@@ -17,12 +16,13 @@
         <el-table-column label="协议" width="145"><template #default="{ row }"><ProtocolBadge :protocol="row.protocol" /></template></el-table-column>
         <el-table-column prop="accountName" label="账号" min-width="115" />
         <el-table-column prop="userName" label="用户名" min-width="110" show-overflow-tooltip><template #default="{ row }">{{ row.userName || '—' }}</template></el-table-column>
-        <el-table-column label="入口" width="105"><template #default="{ row }">{{ row.entryType === 'NATIVE' ? '原生 SSH' : '网页' }}</template></el-table-column>
+        <el-table-column label="入口" width="105"><template #default="{ row }">{{ row.entryType === 'WEB_SFTP' ? '网页 SFTP' : row.entryType === 'NATIVE' ? '原生 SSH' : '网页' }}</template></el-table-column>
         <el-table-column label="状态" width="105"><template #default="{ row }"><el-tag :type="row.state === 'ACTIVE' ? 'success' : row.state === 'FAILED' ? 'danger' : 'info'">{{ states[row.state] || row.state }}</el-tag></template></el-table-column>
         <el-table-column prop="startedAt" label="开始时间（北京时间）" min-width="175" :formatter="formatTime" />
         <el-table-column prop="endedAt" label="结束时间（北京时间）" min-width="175" :formatter="formatTime" />
-        <el-table-column label="操作" width="240" fixed="right"><template #default="{ row }">
-          <el-button link type="primary" @click="showEvents(row)">{{ row.source === 'desktop' ? '会话事件' : '命令审计' }}</el-button>
+        <el-table-column label="操作" width="310" fixed="right"><template #default="{ row }">
+          <el-button v-if="row.source === 'ssh' && row.entryType !== 'NATIVE'" link type="primary" @click="fileAudit.show(row)">文件审计</el-button>
+          <el-button v-if="row.entryType !== 'WEB_SFTP'" link type="primary" @click="showEvents(row)">{{ row.source === 'desktop' ? '会话事件' : '命令审计' }}</el-button>
           <el-button v-if="canReplay(row)" link type="primary" @click="play(row)">录像回放</el-button>
           <el-button v-if="canClose(row)" link type="danger" @click="close(row)">关闭</el-button>
         </template></el-table-column>
@@ -53,27 +53,11 @@
         :load-recording="playing.source === 'database' ? loadDatabaseRecording : ssh.sshRecording" />
       <DesktopReplay v-else-if="player && playing?.source === 'desktop'" :session="playing" />
     </el-dialog>
-    <el-dialog v-model="storageDialog" title="录像存储" width="min(680px, 95vw)">
-      <div v-loading="storageLoading">
-        <el-alert v-if="storageError" title="存储状态读取失败，请重试。" type="error" :closable="false" />
-        <el-descriptions v-if="storage" :column="2" border>
-          <el-descriptions-item label="状态">{{ storageStates[storage.storage.status] || storage.storage.status }}</el-descriptions-item>
-          <el-descriptions-item label="录像占用">{{ bytes(storage.storage.usedBytes) }}</el-descriptions-item>
-          <el-descriptions-item label="容量限制">{{ storage.storage.totalLimitBytes ? bytes(storage.storage.totalLimitBytes) : '未设置' }}</el-descriptions-item>
-          <el-descriptions-item label="磁盘可用">{{ bytes(storage.storage.usableBytes) }}</el-descriptions-item>
-          <el-descriptions-item label="保留空闲">{{ bytes(storage.storage.minimumFreeBytes) }}</el-descriptions-item>
-          <el-descriptions-item label="文件数量">{{ storage.storage.fileCount }}</el-descriptions-item>
-          <el-descriptions-item label="正在录制">{{ storage.storage.activeRecordings }}</el-descriptions-item>
-          <el-descriptions-item label="保留期限">{{ storage.retentionDays ? storage.retentionDays + ' 天' : '无限期' }}</el-descriptions-item>
-          <el-descriptions-item label="自动清理">{{ storage.cleanupEnabled ? '已启用' : '已关闭' }}</el-descriptions-item>
-          <el-descriptions-item label="本批到期录像">{{ storage.candidateSessionIds.length }}</el-descriptions-item>
-        </el-descriptions>
-      </div>
-      <template #footer><el-button :loading="storageLoading" @click="loadStorage">刷新状态</el-button><el-button @click="storageDialog = false">关闭</el-button></template>
-    </el-dialog>
+    <SftpAudit ref="fileAudit" />
   </div>
 </template>
 <script setup name="FortressAudit">
+import SftpAudit from './SftpAudit.vue'
 import { ElMessageBox } from 'element-plus'
 import { auditSessions } from '@/api/fortress/lists'
 import * as ssh from '@/api/fortress/ssh'
@@ -88,6 +72,7 @@ import ListPagination from '../components/ListPagination.vue'
 import ListTable from '../components/ListTable.vue'
 import ProtocolFilter from '../components/ProtocolFilter.vue'
 import { useRemoteList } from '../usePagination'
+const fileAudit = ref()
 const route = useRoute(), user = useUserStore()
 const { fortress_audit_phase, fortress_audit_outcome } = useDict('fortress_audit_phase', 'fortress_audit_outcome')
 const { query, page, pageSize, total, rows, loading, load, reset } = useRemoteList(auditSessions, { protocol: route.query.protocol || '' })
@@ -134,17 +119,12 @@ async function close(row) {
   await ElMessageBox.confirm(`关闭 ${row.assetName} 的 ${row.accountName} 会话？` + (row.source === 'database' ? '正在执行的写操作需要在目标侧核实结果。' : ''), '关闭会话')
   await apis[row.source][row.source === 'ssh' ? 'closeSsh' : row.source === 'database' ? 'closeDatabase' : 'closeDesktop'](row.id); await load()
 }
-const canViewStorage = checkPermi(['fortress:ssh:storage'])
-const storageDialog = ref(false), storageLoading = ref(false), storageError = ref(false), storage = ref()
-const storageStates = { NORMAL: '正常', WARNING: '接近容量阈值', BLOCKED: '达到容量限制', UNAVAILABLE: '不可用' }
-const bytes = value => `${(Number(value) / 1024 / 1024).toFixed(1)} MiB`
-async function showStorage() { storageDialog.value = true; await loadStorage() }
-async function loadStorage() { storageLoading.value = true; storageError.value = false; try { storage.value = (await ssh.sshStorage()).data } catch { storage.value = undefined; storageError.value = true } finally { storageLoading.value = false } }
 watch(() => route.query.protocol, value => { query.protocol = value || '' })
 onBeforeUnmount(() => { eventGeneration++ })
 onMounted(load)
 </script>
 <style scoped>
+.audit-refresh { margin-inline-start: auto; }
 .audit-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:12px}
 .audit-terminal-output{white-space:pre;overflow-wrap:normal}
 .audit-replay-note{margin:0 0 12px;color:var(--pg-muted);font-size:13px}

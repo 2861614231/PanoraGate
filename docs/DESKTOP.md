@@ -1,12 +1,12 @@
-# 社区网页 RDP/VNC
+# RDP / VNC 网页桌面
 
-更新：2026-12-09。VNC 使用异步批量录像写入及局部位图渲染；网页桌面操作区随画面等比居中，工具栏显示实际授权账号。未引入 mstsc/Qagent 入口。
+通过「我的资产」或「运维终端」打开网页桌面。使用前请先[准备并自检原生构件](#原生构件与验收)。本仓库不提供 mstsc / Qagent 接入。
 
 ## 接入与授权
 
-已升级至 V014 的环境无须新增 SQL。本批继续使用 MySQL 的 pg_desktop_* 表保存策略、审批、会话、事件与录像状态。
+按[迁移清单](OPERATIONS.md#数据库初始化与追加升级)升级。V034 为资源授权增加剪贴板和交换盘开关。`pg_desktop_session` 记录会话与录像状态，桌面事件写入 `pg_fortress_audit_event`。
 
-在资产的“IP 与入口”配置 RDP / VNC 入口及托管账号，再分配精确的入口、IP、账号授权。平台管理员也需要资源授权。登录审批、规则、时段、票据和在线撤权仍由主服务校验。审批中心与运维审计使用统一列表，通过协议筛选。
+在「资产管理」编辑主机，配置 RDP / VNC 入口及托管账号，再分配精确的入口、IP、账号授权。平台管理员也需要资源授权。[登录审批](ACCESS.md#登录审批)、规则、时段、票据和在线撤权仍由主服务校验。审批中心与运维审计使用统一列表，通过协议筛选。
 
 选定授权账号后，其账号名不可编辑。已保存托管密码时，连接请求只使用账号 ID，由服务端读取密码；未保存密码时仅输入本次连接的密码，不改变账号授权。传统 `VncAuth` 握手只验证目标 VNC 服务的密码，不使用选中的 `root` 作为 Linux 登录用户名。连接到哪一个桌面由目标 VNC 服务绑定的桌面会话决定；如远端画面显示系统登录或解锁界面，堡垒机不代填系统密码，也不会切换远端用户。
 
@@ -14,7 +14,17 @@ WebSocket 使用 30 秒一次性票据，绑定登录态、Origin 和网络对�
 
 「断开连接」停止浏览器绘制并移除最后一帧；主动关闭、WebSocket 关闭或传输异常都会停止服务端协议运行时，VNC 随即关闭到目标的 TCP。后台录像封存和转码可以继续，不表示桌面仍在线。从资产重新发起连接会使用新票据、新会话编号和新目标连接。断开 VNC 不会注销远端系统用户；重新连接同一个 VNC 入口看到原来的窗口和桌面，不能据此判断网络连接被复用。
 
-当前网页不提供剪贴板、文本注入或文件交换。键鼠不能解释成 shell 命令，不能承诺桌面命令黑白名单。MySQL 只保存操作聚合数量和生命周期事件；源审计文件中的画面和输入元数据可能包含敏感信息，按审计数据保护。
+## 剪贴板与文件传输
+
+在「资源管理 → 资源授权」选择角色，切到「资产授权」并展开主机，在「桌面交换权限」中选择具体协议和账号。可分别授予本机到远程、远程到本机的文本权限；RDP 可单独授权交换盘。新增和存量授权默认均关闭。设置还受服务器总开关限制，权限变更会在复核时结束受影响会话，请重新连接。
+
+- **文本**：单击网页桌面获取焦点后用 Ctrl+V 粘贴本机文本，Ctrl+C 复制远程选中文本。仅在当前标签可见且用户刚发起复制时尝试写入系统剪贴板，不自动读取本机剪贴板。浏览器拒绝系统剪贴板操作时，打开「剪贴板」面板手动粘贴或复制。每次最多 16384 个字符，不支持图片和文件剪贴板。VNC 在服务端确认支持扩展剪贴板后启用 UTF-8；传统 RFB 剪贴板只发送 Latin-1，无法编码的内容会提示，不会静默替换为问号。RDP 目标需允许剪贴板重定向。
+- **RDP 文件**：允许驱动器重定向的目标中，通过「文件传输」上传或拖入文件，在远程资源管理器打开 `\\tsclient\PGFiles` 取用。反向传输时，将文件复制到该交换盘根目录，等复制完成后在网页刷新、下载。只开放普通文件，不覆盖同名文件，不允许路径分隔符、链接或受限扩展名。交换盘为单会话临时目录，断开后清理，重要文件请先移出。默认单文件 100 MiB、每会话总量 500 MiB、最多 100 个条目。远端写入由周期检查限制，超过限额会结束会话。非容器部署需使用独立受限的 `PANORAGATE_RDP_DRIVE_PATH`，禁止放在网页根目录或公共下载目录，建议配置磁盘硬配额；异常退出的残留目录应在停机后核实清理。Compose 将其放在容器专用 1 GiB tmpfs，容量由所有会话共享。
+- **VNC 文件**：本项目的 RFB 通道不发送文件字节。「文件传输」在桌面内打开同一资产、同一 IP 的独立 [Web SFTP](SSH.md#web-sftp)。须有可达的 SSH/SFTP 服务、已登记的主机指纹、账号与路径授权；按 SSH 策略登录和审批，不复用桌面凭据。仅有 VNC 且未配置 SSH 的主机不能传文件。RDP 没有启用交换盘时也可用该方式。收起面板不中断文件传输；断开文件会话不关闭桌面，关闭网页桌面会卸载关联文件面板。
+
+服务器可用 `PANORAGATE_DESKTOP_CLIPBOARD_ENABLED`、`PANORAGATE_DESKTOP_CLIPBOARD_UPLOAD`、`PANORAGATE_DESKTOP_CLIPBOARD_DOWNLOAD` 和 `PANORAGATE_RDP_DRIVE_ENABLED`、`PANORAGATE_RDP_DRIVE_UPLOAD`、`PANORAGATE_RDP_DRIVE_DOWNLOAD` 进一步限制各方向。调整 `PANORAGATE_RDP_FILE_MAX_BYTES`、`PANORAGATE_RDP_SESSION_MAX_BYTES` 时同时核对代理与挂载限额。浏览器不能直接流式保存时，下载限制为 64 MiB。
+
+桌面会话事件记录剪贴板方向、文件名及交换结果，SFTP 有独立文件审计。剪贴板正文不进入事件或输入录像记录；出现在桌面画面中的内容仍可能被录制。键鼠不解析成 shell 命令。
 
 远端锁屏或桌面的关机、网络设置等菜单由目标系统绘制。图标可见不代表该操作已获准；PanoraGate 转发键鼠，不单独授予这些权限，也不靠遮住画面阻止点击。需要限制此类操作时，应使用目标机的最小权限账号和锁屏、关机、网络策略；若只需看画面，使用目标 VNC 服务的只读模式（须确认服务端确实拒绝键鼠输入）。
 
@@ -71,20 +81,20 @@ MP4 必须与源 SHA-256 及编码进度匹配，并覆盖源时间线，经校�
 
 ## 原生构件与验收
 
-随包包含 Windows x86_64、Linux x86_64 和 Linux ARM64（AArch64）的完整 RDP 运行时。Linux 需要 glibc 2.35 或以上，以及与架构匹配的 JDK 21。ARM64 包同时包含网页 FreeRDP JNI、离线 SMRP 回放工具及审计 JNI/FFmpeg，三者都在同一个 JAR 内，无需在部署机安装 FreeRDP、FFmpeg 或 QEMU。
+**公开源码不分发完整的预编译桌面运行时。** 构建前按目标系统和架构准备 [FreeRDP JNI 与离线回放程序](../panoragate-fortress/panoragate-protocol/panoragate-protocol-rdp/README.md)及[审计 JNI 和编解码依赖](../panoragate-fortress/panoragate-native-audit/README.md)。资源布局区分 Windows x86_64、Linux x86_64 与 Linux ARM64；存在目录或摘要文件不等于构件齐全。使用 JDK 21，并核对实际动态库和 glibc 要求。未准备好时可将 `PANORAGATE_RDP_ENABLED`、`PANORAGATE_VNC_ENABLED` 设为 `false`。
 
-RDP 图形 JNI ABI 为 2，PanoraGate 的协议捕获/证书策略 ABI 为 2。保留 com.monitoring 下的 JNI 桥接包名以匹配原生导出；业务逻辑使用 com.panoragate。升级建议清除指向旧库的 `fortress.management.rdp.native-library`、`fortress.management.rdp.replay-executable` 和 JVM `-Dfortress.audit.native-library` 覆盖项，改用随包产物；确需外置时，须用匹配架构和 ABI 的文件。Linux 服务的 `java.io.tmpdir` 必须可写且允许执行文件。
+RDP 图形 JNI ABI 为 2，PanoraGate 的协议捕获/证书策略 ABI 为 2。保留 com.monitoring 下的 JNI 桥接包名以匹配原生导出；业务逻辑使用 com.panora.gate。升级建议清除指向旧库的 `fortress.management.rdp.native-library`、`fortress.management.rdp.replay-executable` 和 JVM `-Dfortress.audit.native-library` 覆盖项，改用本次构建并自检过的产物；确需外置时，须用匹配架构和 ABI 的文件。Linux 服务的 `java.io.tmpdir` 必须可写且允许执行文件。
 
-清理了不再使用的在线 JPEG/PNG 编码器、旧网页发送路径及其构建依赖。新会话只写 SMRP，PanoraGate 已有 SMRG/SMRR 录像仍可读取或恢复；不自动删除历史文件。
+新 RDP 会话只写 SMRP，PanoraGate 已有 SMRG/SMRR 录像仍可读取或恢复；不自动删除历史文件。
 
 打包后的离线自检（JDK 21，不连接业务目标）：
 
 ```powershell
-java '-Dloader.main=com.panoragate.fortress.protocol.rdp.RdpRuntimeCheck' -cp panoragate-server/target/panoragate-server.jar org.springframework.boot.loader.launch.PropertiesLauncher
-java '-Dloader.main=com.panoragate.fortress.audit.process.AuditRuntimeCheck' -cp panoragate-server/target/panoragate-server.jar org.springframework.boot.loader.launch.PropertiesLauncher
+java '-Dloader.main=com.panora.gate.fortress.protocol.rdp.RdpRuntimeCheck' -cp panoragate-server/target/panoragate-server.jar org.springframework.boot.loader.launch.PropertiesLauncher
+java '-Dloader.main=com.panora.gate.fortress.audit.process.AuditRuntimeCheck' -cp panoragate-server/target/panoragate-server.jar org.springframework.boot.loader.launch.PropertiesLauncher
 ```
 
-本地回归覆盖 SMRP 容量、写入失败、完整性校验、合成原始 PDU 转 MP4、旧 SMRG/VNC 审计。浏览器侧沿用已验证的 OffscreenCanvas / 位图回退、AVC420 与键鼠释放。QEMU + ARM64 Java 21 已通过最终 JAR 自检，以及合成 SMRP 正常封存、异常前缀恢复和 MP4 逐帧校验。部署前仍需在实际 ARM64 机器和隔离的 RDP 目标上测试 NLA/域/证书、键盘布局、动态分辨率、断网、长时和并发。
+自检只覆盖当前构件的离线运行条件。部署前须在实际目标架构上验证 RDP 的证书、NLA/域、分辨率和键盘布局，以及 VNC 的断开与重连；两者都要检查文件与剪贴板授权、长时并发、异常中断恢复和浏览器回放。模拟器或合成录像不能替代实机验收。
 
 ## 旧录像边界
 

@@ -1,6 +1,6 @@
-package com.panoragate.bootstrap.keys;
+package com.panora.gate.bootstrap.keys;
 
-import com.panoragate.fortress.account.AccountCrypto;
+import com.panora.gate.fortress.account.AccountCrypto;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;

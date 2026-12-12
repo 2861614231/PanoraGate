@@ -47,11 +47,13 @@ try {
   browser = await chromium.launch({ channel: process.env.VT_BROWSER_CHANNEL || 'chrome', headless: true })
   const context = await browser.newContext({ viewport: { width: 1500, height: 850 } })
   await context.addCookies([{ name: 'PanoraGate-Token', value: 'fixture-token', url: base }])
-  const calls = [], errors = []
+  const calls = [], errors = [], desktopInput = []
+  let pasted
+  const pasteReceived = new Promise(resolve => { pasted = resolve })
   let favorite = false, approvalStatus = 'PENDING'
   await context.route('**/prod-api/**', async route => {
     const request = route.request(), url = new URL(request.url()), name = url.pathname.slice('/prod-api'.length)
-    const method = request.method(), data = request.postDataJSON()
+    const method = request.method(), data = name.endsWith('/upload') ? request.postDataBuffer() : request.postDataJSON()
     calls.push({ method, name, data, endpoint: url.searchParams.get('endpointId') })
     let result
     switch (name) {
@@ -66,6 +68,12 @@ try {
       case '/fortress/ssh/workspace/favorites': result = { data: favorite ? [vncTarget] : [] }; break
       case '/fortress/ssh/workspace/favorites/entry-vnc/ip-vnc': favorite = method === 'PUT'; break
       case '/fortress/ssh/workspace/recent': result = { data: [{ ...vncTarget, connectedAt: new Date(now).toISOString() }] }; break
+      case '/fortress/ssh/sessions/fixture-ssh/sftp/capabilities':
+        result = { data: { verified: true, maxBytes: 1048576, policies: [{ id: 7, root: '/data', actions: ['LIST', 'UPLOAD', 'DOWNLOAD', 'MKDIR'] }] } }; break
+      case '/fortress/ssh/sessions/fixture-ssh/sftp/actions':
+        result = { data: data.path === '/data' ? [{ name: 'logs', type: 'DIRECTORY' }, { name: '.hidden', type: 'FILE', size: 0 }] : [] }; break
+      case '/fortress/ssh/sessions/fixture-ssh/sftp/transfers': result = { data: { id: 'upload-ticket', size: data.size } }; break
+      case '/fortress/ssh/sessions/fixture-ssh/sftp/transfers/upload-ticket/upload': result = { data: true }; break
       case '/fortress/ssh/tickets': result = { data: { ticket: 'fixture-ssh-ticket' } }; break
       case '/fortress/desktop/tickets': result = { data: { ticket: 'fixture-desktop-ticket' } }; break
       case '/fortress/database/sessions': result = { data: { id: `fixture-${data.protocol}`, protocol: data.protocol } }; break
@@ -88,7 +96,15 @@ try {
   await context.routeWebSocket('**/prod-api/fortress/desktop/ws', socket => {
     const size = Buffer.alloc(8); size.writeUInt32BE(1920); size.writeUInt32BE(1200, 4)
     const rect = Buffer.alloc(20); rect.writeUInt16BE(1920, 4); rect.writeUInt16BE(1200, 6); rect.writeInt32BE(2, 8)
-    socket.send(JSON.stringify({ type: 'ready', transport: 'rfb' }))
+    socket.onMessage(raw => {
+      const m = JSON.parse(raw)
+      desktopInput.push(m)
+      if (m.type === 'clipboard' && m.text === 'keyboard paste') pasted()
+      if (m.type === 'key' && m.code === 'KeyC' && m.action === 'down') socket.send(JSON.stringify({ type: 'clipboard', text: 'copy from desktop' }))
+      if (m.type === 'clipboard') socket.send(JSON.stringify({ type: 'clipboard', text: '远程文本' }))
+    })
+    socket.send(JSON.stringify({ type: 'ready', transport: 'rfb', sessionId: 'fixture-vnc', clipboardEnabled: true,
+      clipboardUploadEnabled: true, clipboardDownloadEnabled: true, clipboardMaxChars: 16384 }))
     socket.send(vncPacket(1, 1, size)); socket.send(vncPacket(2, 2, rect)); socket.send(vncPacket(3, 3))
   })
 
@@ -129,6 +145,22 @@ try {
   const connectedDatabase = page.getByText(/MYSQL 已连接/)
   await connect('vnc', '登录')
   await connectedDesktop.waitFor()
+  const desktop = page.locator('.desktop-console:visible')
+  await desktop.getByRole('button', { name: '剪贴板', exact: true }).click()
+  await desktop.getByLabel('本机文本').fill('中文 text')
+  await desktop.getByRole('button', { name: '粘贴到远程' }).click()
+  await page.waitForFunction(() => document.querySelector('[aria-label="远程文本"]')?.value === '远程文本')
+  assert.deepEqual(desktopInput.find(m => m.type === 'clipboard'), { type: 'clipboard', text: '中文 text', paste: true })
+  await desktop.getByRole('button', { name: '收起交换面板' }).click()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+  await page.evaluate(() => navigator.clipboard.writeText('keyboard paste'))
+  await page.locator('.desktop-surface').focus()
+  await page.keyboard.press('Control+v')
+  await Promise.race([pasteReceived, page.waitForTimeout(5000).then(() => { throw new Error('No clipboard upload after Ctrl+V') })])
+  assert.ok(desktopInput.some(m => m.type === 'clipboard' && m.text === 'keyboard paste' && m.paste))
+  assert.equal(desktopInput.some(m => m.code === 'KeyV'), false)
+  await page.keyboard.press('Control+c')
+  await page.waitForFunction(async () => (await navigator.clipboard.readText()) === 'copy from desktop')
   assert.deepEqual(await topTabs.locator('.arco-tabs-tab-title').allTextContents(), ['新建连接', vncLabel])
   assert.equal(await page.locator('.workspace-main > .arco-tabs').count(), 0)
   assert.ok((await page.locator('.desktop-frame').boundingBox()).height > 300)
@@ -253,6 +285,22 @@ try {
   await page.locator('.ssh-console').getByText('已连接', { exact: true }).waitFor()
   assert.equal(await screenshot.isEnabled(), true)
   assert.equal(calls.find(call => call.name === '/fortress/ssh/tickets').data.protocol, 'ssh')
+  await page.getByRole('button', { name: '文件管理', exact: true }).click()
+  const files = page.getByRole('complementary', { name: 'SFTP 文件管理' })
+  await files.getByText('logs', { exact: true }).waitFor()
+  assert.equal(await files.getByText('.hidden', { exact: true }).count(), 0)
+  await files.getByRole('checkbox').check()
+  await files.getByText('.hidden', { exact: true }).waitFor()
+  assert.equal(await files.getByRole('button', { name: '删除' }).count(), 0)
+  await files.getByText('logs', { exact: true }).dblclick()
+  await files.getByText(/此目录没有可见文件/).waitFor()
+  assert.equal(await files.getByRole('textbox').inputValue(), '/data/logs')
+  await files.locator('input[type=file]').setInputFiles({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([0, 255, 65]) })
+  await files.getByText(/已完成/).waitFor()
+  assert.equal(calls.find(c => c.name.endsWith('/transfers')).data.path, '/data/logs/sample.bin')
+  assert.deepEqual(calls.find(c => c.name.endsWith('/upload')).data, Buffer.from([0, 255, 65]))
+  await files.getByRole('button', { name: '收起文件管理' }).click()
+  assert.equal(await page.locator('.ssh-console .xterm').isVisible(), true)
   await rail.getByRole('button', { name: '主题设置', exact: true }).click()
   const themeSettings = page.getByRole('region', { name: '主题设置', exact: true })
   await themeSettings.waitFor()
@@ -260,7 +308,31 @@ try {
   assert.equal(await themeSettings.isVisible(), true)
   await closeTab('主题设置')
   await connectedDesktop.waitFor()
+  // Add a separate SSH entry on the same asset/IP; another asset's SSH account is never selected.
+  rows.push({ ...rows.find(r => r.protocol === 'vnc'), protocol: 'ssh', fortressEndpointId: 'vnc-files', loginApprovalRequired: false })
+  await newConnection.click()
+  await page.getByRole('button', { name: '刷新授权' }).click()
+  await list.locator('.arco-tag').filter({ hasText: 'SSH' }).nth(1).waitFor()
+  await tab(vncLabel).click()
+  await desktop.getByRole('button', { name: '文件传输' }).click()
+  await page.getByRole('dialog', { name: '连接资产' }).getByRole('button', { name: '网页登录', exact: true }).click()
+  await desktop.getByText('logs', { exact: true }).waitFor()
+  const fileLogin = calls.filter(c => c.name === '/fortress/ssh/tickets').at(-1).data
+  assert.equal(fileLogin.endpointId, 'vnc-files')
+  assert.equal(fileLogin.filesOnly, true)
+  await desktop.getByRole('button', { name: '断开文件会话' }).click()
+  assert.equal(await connectedDesktop.isVisible(), true)
   await closeTab(vncLabel)
+  await list.first().waitFor()
+  await list.getByRole('button', { name: /Fixture ssh/ }).click()
+  const dialog = page.getByRole('dialog', { name: '连接资产' })
+  await dialog.getByText('SFTP 文件管理', { exact: true }).click()
+  await dialog.getByRole('button', { name: '网页登录', exact: true }).click()
+  await files.getByText('logs', { exact: true }).waitFor()
+  assert.equal(calls.filter(c => c.name === '/fortress/ssh/tickets').at(-1).data.filesOnly, true)
+  assert.equal(await page.locator('.ssh-console .xterm').count(), 0)
+  assert.equal(await screenshot.isDisabled(), true)
+  await closeTab('192.0.2.10 · SFTP')
   await list.first().waitFor()
   assert.equal(await topTabs.count(), 1)
   assert.equal(context.pages().length, 1)

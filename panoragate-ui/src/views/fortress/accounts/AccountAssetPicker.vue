@@ -1,7 +1,7 @@
 <template>
   <section class="pg-host-sidebar account-asset-picker" aria-label="选择资产">
     <header class="pg-host-sidebar-header">
-      <h2>资产<span v-if="counts">（{{ counts.all }}）</span><span v-else-if="!failed && !loading">（{{ total }}）</span></h2>
+      <h2>资产<span v-if="!failed && !loading">（{{ total }}）</span></h2>
       <router-link v-if="groupManagementAvailable" class="account-group-link" :to="{ name: 'FortressAssets' }">
         <el-icon aria-hidden="true"><Folder /></el-icon>分组管理
       </router-link>
@@ -9,16 +9,12 @@
     <div class="account-picker-filters">
       <el-input v-model="keyword" clearable prefix-icon="Search" maxlength="100" placeholder="搜索资产名称或 IP"
         aria-label="搜索资产名称或 IP" @keyup.enter="loadPage" />
-      <el-radio-group v-if="statusAvailable" v-model="status" class="account-picker-status" aria-label="资产启用状态">
-        <el-radio-button v-for="item in statusOptions" :key="item.value" :value="item.value">
-          {{ item.label }}<template v-if="counts"> ({{ counts[item.value] }})</template>
-        </el-radio-button>
-      </el-radio-group>
-      <el-select v-model="group" filterable placeholder="全部分组" :empty-values="[null, undefined]" :loading="groupsLoading" aria-label="资产分组">
-        <el-option label="全部分组" value="" />
-        <el-option label="未分组" :value="UNGROUPED" />
-        <el-option v-for="item in groupOptions" :key="item.id" :label="item.label" :value="item.id" />
-      </el-select>
+      <el-tree-select v-model="group" :data="groupFilters" node-key="id" :props="{ label: 'groupName' }" :indent="14"
+        check-strictly default-expand-all filterable fit-input-width teleported :loading="groupsLoading"
+        loading-text="正在加载分组" placeholder="选择资产分组" aria-label="资产分组">
+        <template #prefix><el-icon aria-hidden="true"><Folder /></el-icon></template>
+        <template #default="{ data }"><span :title="data.groupName">{{ data.groupName }}</span></template>
+      </el-tree-select>
       <el-button v-if="groupsFailed" link type="primary" @click="loadGroups">重试加载分组</el-button>
     </div>
     <div ref="list" class="account-picker-list" v-loading="loading">
@@ -54,22 +50,22 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listAccountAssets, listHostGroups } from '@/api/fortress'
 import { checkPermi } from '@/utils/permission'
-import { groupPaths, UNGROUPED } from '../assets/hostGroups.js'
+import { ALL_HOSTS, buildGroupTree, UNGROUPED } from '../assets/hostGroups.js'
 import { systemTypeLabel } from '../assets/systemTypes.js'
 
 const props = defineProps({ selectedId: String, systemTypes: { type: Array, required: true } })
 const emit = defineEmits(['select'])
 const router = useRouter()
 const groupManagementAvailable = computed(() => checkPermi(['fortress:asset:list', 'fortress:asset:edit']) && router.hasRoute('FortressAssets'))
-const keyword = ref(''), group = ref(''), status = ref('all'), page = ref(1), total = ref(0), counts = ref(null)
-const statusAvailable = ref(false)
+const keyword = ref(''), group = ref(ALL_HOSTS), page = ref(1), total = ref(0)
 const items = ref([]), loading = ref(false), failed = ref(false), list = ref()
 const groups = ref([]), groupsLoading = ref(false), groupsFailed = ref(false)
 const pageSize = 10
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
-const groupOptions = computed(() => Array.from(groupPaths(groups.value), ([id, label]) => ({ id, label })))
-const statusOptions = [{ value: 'all', label: '全部' }, { value: 'enabled', label: '启用' }, { value: 'disabled', label: '停用' }]
-const emptyMessage = computed(() => keyword.value.trim() || group.value || status.value !== 'all' ? '没有匹配的资产' : '暂无资产')
+const groupFilters = computed(() => [
+  { id: ALL_HOSTS, groupName: '全部分组' }, ...buildGroupTree(groups.value), { id: UNGROUPED, groupName: '未分组' }
+])
+const emptyMessage = computed(() => keyword.value.trim() || group.value !== ALL_HOSTS ? '没有匹配的资产' : '暂无资产')
 const systemLabel = value => systemTypeLabel(props.systemTypes, value)
 let requestId = 0, searchTimer
 
@@ -78,19 +74,16 @@ async function loadPage() {
   const current = ++requestId
   loading.value = true
   failed.value = false
-  const enabled = status.value === 'all' ? undefined : status.value === 'enabled'
   try {
-    const { data } = await listAccountAssets({ keyword: keyword.value.trim(), group: group.value, enabled, pageNum: page.value, pageSize })
+    const { data } = await listAccountAssets({ keyword: keyword.value.trim(), group: group.value === ALL_HOSTS ? '' : group.value,
+      pageNum: page.value, pageSize })
     if (current !== requestId) return
     total.value = data.total
-    counts.value = Number.isFinite(data.enabledCount) && Number.isFinite(data.disabledCount)
-      ? { all: data.enabledCount + data.disabledCount, enabled: data.enabledCount, disabled: data.disabledCount } : null
-    statusAvailable.value = !!counts.value
     if (page.value > pageCount.value) { goToPage(pageCount.value); return }
     items.value = data.items || []
     if (!props.selectedId && items.value.length) emit('select', items.value[0])
   } catch {
-    if (current === requestId) { items.value = []; counts.value = null; failed.value = true }
+    if (current === requestId) { items.value = []; failed.value = true }
   } finally {
     if (current === requestId) loading.value = false
   }
@@ -107,13 +100,12 @@ async function loadGroups() {
   catch { groupsFailed.value = true }
   finally { groupsLoading.value = false }
 }
-watch([keyword, group, status], ([search, selectedGroup], [previousSearch, previousGroup]) => {
+watch([keyword, group], ([search], [previousSearch]) => {
   ++requestId
   clearTimeout(searchTimer)
   page.value = 1
   items.value = []
   if (list.value) list.value.scrollTop = 0
-  if (search !== previousSearch || selectedGroup !== previousGroup) counts.value = null
   failed.value = false
   loading.value = true
   if (search === previousSearch) void loadPage()
@@ -129,11 +121,10 @@ onBeforeUnmount(() => { ++requestId; clearTimeout(searchTimer) })
 .pg-host-sidebar-header h2 span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .account-group-link { display: inline-flex; align-items: center; gap: 4px; color: var(--el-color-primary); font-size: 12px; white-space: nowrap; }
 .account-group-link:hover { text-decoration: underline; }
-.account-picker-filters { display: grid; gap: 8px; padding: 8px; }
-.account-picker-filters .el-select { width: 100%; }
-.account-picker-status { display: flex; flex-wrap: nowrap; }
-.account-picker-status :deep(.el-radio-button) { flex: 1 1 auto; min-width: 0; }
-.account-picker-status :deep(.el-radio-button__inner) { width: 100%; padding-inline: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.account-picker-filters { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; }
+.account-picker-filters > .el-button { justify-self: start; }
+.account-picker-filters :deep(.el-select__wrapper:focus-within) { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+.account-picker-filters :deep(.el-select__input:focus-visible) { outline: none; }
 .account-picker-list { flex: 1 1 auto; min-height: 88px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .account-picker-rows { display: grid; gap: 2px; list-style: none; padding: 0 8px 8px; margin: 0; }
 .account-picker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; width: 100%;
@@ -158,5 +149,7 @@ onBeforeUnmount(() => { ++requestId; clearTimeout(searchTimer) })
 .account-picker-pages :deep(.el-pagination) { gap: 0; padding: 0; }
 .account-picker-pages :deep(.el-pagination button), .account-picker-pages :deep(.el-pager li) { min-width: 20px; margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 800px) { .account-picker-list { max-height: min(240px, 30dvh); } }
+@media (max-width: 800px) {
+  .account-picker-list { max-height: min(240px, 30dvh); }
+}
 </style>

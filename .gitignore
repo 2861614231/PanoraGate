@@ -1,6 +1,7 @@
 **/target/
 **/node_modules/
 **/dist/
+**/__pycache__/
 .local/
 .idea/
 *.iml
@@ -11,6 +12,10 @@ logs/
 data/
 recordings/
 keys/
+# Track the bootstrap Java package, but not key material placed in it.
+!/panoragate-server/src/*/java/com/panora/gate/bootstrap/keys/
+/panoragate-server/src/*/java/com/panora/gate/bootstrap/keys/*
+!/panoragate-server/src/*/java/com/panora/gate/bootstrap/keys/*.java
 *.log
 *.key
 *.pem

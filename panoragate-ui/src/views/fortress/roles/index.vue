@@ -38,7 +38,7 @@
                       <HostGrantDetails :key="`${roleId}:${row.assetKey}`" :asset-id="row.assetKey"
                         :grants="grantsByHost.get(row.assetKey) || []" :can-edit="canEdit" :protocol-filter="protocol"
                         :disabled="grantsLoading || grantsError || quickGrantKey !== null || grantDialog"
-                        :pending-key="quickGrantKey" :revision="catalogRevision" @toggle="toggleAccountGrant(row, $event)" />
+                        :pending-key="quickGrantKey" :revision="catalogRevision" @toggle="toggleAccountGrant(row, $event)" @files-saved="loadGrants()" />
                     </template>
                   </el-table-column>
                   <el-table-column label="主机" min-width="190" show-overflow-tooltip>

@@ -1,7 +1,17 @@
 <template>
   <div class="app-container pg-page">
     <div class="pg-page-body">
-    <div class="toolbar"><el-button :loading="loading" @click="load">刷新</el-button><el-radio-group v-model="query.status" size="small"><el-radio-button value="">全部</el-radio-button><el-radio-button value="PENDING">待审批</el-radio-button><el-radio-button value="APPROVED">已通过</el-radio-button><el-radio-button value="REJECTED">已拒绝</el-radio-button><el-radio-button value="CONSUMED">已执行</el-radio-button><el-radio-button value="EXPIRED">已过期</el-radio-button></el-radio-group></div>
+    <div class="toolbar">
+      <el-radio-group v-model="query.status" size="small" aria-label="审批状态">
+        <el-radio-button value="">全部</el-radio-button>
+        <el-radio-button value="PENDING">待审批</el-radio-button>
+        <el-radio-button value="APPROVED">已通过</el-radio-button>
+        <el-radio-button value="REJECTED">已拒绝</el-radio-button>
+        <el-radio-button value="CONSUMED">已执行</el-radio-button>
+        <el-radio-button value="EXPIRED">已过期</el-radio-button>
+      </el-radio-group>
+      <el-button class="command-approval-refresh" :loading="loading" @click="load">刷新</el-button>
+    </div>
     <ListTable :data="rows" v-loading="loading">
       <el-table-column prop="applicantName" label="申请人" width="120" />
       <el-table-column label="目标" min-width="220"><template #default="{ row }"><div class="command-target" :title="`${row.assetName} · ${row.hostAddress}`">{{ row.assetName }} · {{ row.hostAddress }}</div><span class="muted command-account" :title="`${row.accountName} / ${row.protocol}`">{{ row.accountName }} / {{ row.protocol }}</span></template></el-table-column>
@@ -35,6 +45,7 @@ onMounted(load)
 
 <style scoped>
 .toolbar { flex-wrap:wrap; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.command-approval-refresh { margin-inline-start: auto; }
 .command-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
 .command-account { display: block; line-height: 14px; }
 .muted { color: var(--el-text-color-secondary); font-size: 12px; }

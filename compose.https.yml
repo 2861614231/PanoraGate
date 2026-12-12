@@ -1,0 +1,20 @@
+# Optional direct TLS on the existing web service. Requires Compose >= 2.24.4 (!override).
+# Use with -f compose.yml -f compose.https.yml. Never publish the fallback HTTP port too.
+services:
+  server:
+    environment:
+      PANORAGATE_WEB_ORIGINS: ${PANORAGATE_WEB_ORIGINS:?Set the exact HTTPS browser origin, including any non-default port}
+  web:
+    ports: !override
+      - "${PANORAGATE_HTTPS_BIND:-127.0.0.1}:${PANORAGATE_HTTPS_PORT:-443}:443"
+    volumes:
+      - type: bind
+        source: ./deploy/docker/nginx/listener-tls.inc
+        target: /etc/nginx/panoragate/listener.inc
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PANORAGATE_TLS_DIR:?Set an absolute host path containing fullchain.pem and privkey.pem}
+        target: /run/panoragate-tls
+        read_only: true
+        bind: {create_host_path: false}

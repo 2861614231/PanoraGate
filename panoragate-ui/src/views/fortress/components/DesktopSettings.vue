@@ -1,7 +1,7 @@
 <template>
   <div v-loading="loading">
     <h3>桌面运维策略</h3>
-    <el-alert title="桌面会话强制录像。当前支持键鼠输入，关闭剪贴板与文件交换；不将键盘文字当作命令审计。" type="info" :closable="false" />
+    <el-alert title="桌面会话强制录像。复制粘贴和 RDP 交换盘按账号单独授权，VNC 文件使用同主机 SFTP；不将键盘文字当作命令审计。" type="info" :closable="false" />
     <el-form label-width="110px" class="policy-form">
       <el-form-item label="时区"><el-input v-model="policy.zoneId" placeholder="Asia/Shanghai" /></el-form-item>
       <el-form-item label="允许星期"><el-checkbox-group v-model="days"><el-checkbox v-for="(day, index) in ['一','二','三','四','五','六','日']" :key="index" :value="String(index + 1)">周{{ day }}</el-checkbox></el-checkbox-group></el-form-item>

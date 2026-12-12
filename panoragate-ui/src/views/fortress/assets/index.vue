@@ -9,7 +9,7 @@
           <el-button text icon="Refresh" title="刷新分组" aria-label="刷新分组" :loading="groupsLoading" @click="loadGroups" />
         </div>
       </header>
-      <div class="host-groups-body">
+      <div class="pg-host-group-tree">
         <el-tree
           ref="groupTreeRef"
           :data="groupFilters"
@@ -37,9 +37,12 @@
       </div>
     </aside>
     <main class="host-list">
-    <el-form inline class="pg-filter-form" @submit.prevent="load">
+    <el-form inline class="pg-filter-form host-list-toolbar" @submit.prevent="load">
       <el-form-item label="主机 / IP"><el-input v-model="keyword" clearable prefix-icon="Search" placeholder="搜索主机名称或 IP" @keyup.enter="load" /></el-form-item>
-      <el-form-item><el-button icon="Search" @click="load">查询</el-button><el-button v-if="canEdit" type="primary" icon="Plus" @click="editAsset()">新增主机</el-button></el-form-item>
+      <el-form-item class="host-list-actions">
+        <el-button icon="Search" @click="load">查询</el-button>
+        <el-button v-if="canEdit" type="primary" icon="Plus" @click="editAsset()">新增主机</el-button>
+      </el-form-item>
     </el-form>
     <ListTable :data="mainRows" v-loading="loading" row-key="id">
       <el-table-column label="主机名称" min-width="200"><template #default="{ row }"><div class="pg-identity"><span class="pg-identity-icon"><el-icon><Monitor /></el-icon></span><span><strong :title="row.assetName">{{ row.assetName }}</strong><small>{{ systemTypeLabel(systemTypes, row.systemType) }}</small></span></div></template></el-table-column>
@@ -73,6 +76,12 @@
       </el-form>
       <div v-if="canEdit" class="info-actions"><el-button type="primary" :loading="saving" :disabled="systemTypeLoading || !infoDirty" @click="submitAsset">{{ detail ? '保存主机信息' : '保存并继续' }}</el-button></div>
         </el-tab-pane>
+        <el-tab-pane v-if="canEdit && detail?.endpoints?.some(e => e.protocol === 'ssh')" name="ssh" label="SSH 设置" lazy>
+          <section v-for="endpoint in detail.endpoints.filter(e => e.protocol === 'ssh')" :key="endpoint.id">
+            <strong>SSH · {{ endpoint.overridePort ?? endpoint.sourcePort }}</strong>
+            <SshSettings :endpoint-id="endpoint.id" :ips="detail.ips" />
+          </section>
+        </el-tab-pane>
         <el-tab-pane name="spec" label="规格配置" :disabled="!detail">
           <HostSpec v-if="detail && section === 'spec'" :key="detail.id" :asset-id="detail.id" :can-edit="canEdit" />
         </el-tab-pane>
@@ -94,6 +103,7 @@ import * as api from '@/api/fortress'
 import { getDicts } from '@/api/system/dict/data'
 import { systemTypeDictionary, systemTypeOptions, systemTypeLabel, preserveSystemType, canSaveSystemType } from './systemTypes'
 import HostAccounts from '../accounts/index.vue'
+import SshSettings from '../components/SshSettings.vue'
 import HostSpec from './HostSpec.vue'
 import { ALL_HOSTS, UNGROUPED, buildGroupTree, descendants, groupPaths } from './hostGroups'
 import { checkPermi } from '@/utils/permission'
@@ -239,35 +249,22 @@ const { page: mainPage, pageSize: mainSize, total: mainTotal, pageRows: mainRows
 </script>
 
 <style scoped>
-.host-groups-body { max-height: min(65vh, 560px); overflow: auto; padding: 8px; }
-.host-groups-body :deep(.el-tree) { background: transparent; color: var(--pg-text); font-size: 13px; }
-.host-groups-body :deep(.el-tree-node__content) { height: 32px; border-radius: 4px; }
-.host-groups-body :deep(.el-tree-node__content:hover) { background: var(--pg-hover); }
-.host-groups-body :deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background: var(--pg-accent-soft);
-  color: var(--el-color-primary);
-  font-weight: 600;
-}
-.host-groups-body :deep(.el-tree-node:focus-visible > .el-tree-node__content) {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: -2px;
-}
 .host-group-row { display: flex; flex: 1; min-width: 0; align-items: center; padding-right: 4px; }
 .host-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .host-group-actions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
 .host-group-actions :deep(.el-button) { width: 24px; height: 24px; margin: 0; padding: 0; }
 .host-group-node-actions { display: none; color: var(--el-color-primary); }
 .host-group-node-actions :deep(.el-button:not(.el-button--danger)) { color: var(--el-color-primary); }
-.host-groups-body :deep(.el-tree-node__content:hover) .host-group-node-actions,
-.host-groups-body :deep(.el-tree-node.is-current > .el-tree-node__content) .host-group-node-actions {
+.pg-host-group-tree :deep(.el-tree-node__content:hover) .host-group-node-actions,
+.pg-host-group-tree :deep(.el-tree-node.is-current > .el-tree-node__content) .host-group-node-actions {
   display: flex;
 }
 .host-list, .host-sections :deep(.el-tabs__content) { min-width: 0; }
+.host-list-toolbar { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; }
+.host-list-toolbar.el-form--inline > .el-form-item { min-width: 0; margin-inline-end: 0; }
+.host-list-actions { margin-inline-start: auto; }
 .host-sections :deep(.el-tabs__header.is-left) { margin-right: 18px; }
 .host-sections :deep(.el-tabs__item.is-left) { justify-content: flex-start; padding: 0 16px; }
 .info-actions { display: flex; justify-content: flex-end; }
 .host-field-hint { color: var(--pg-muted); line-height: 1.5; margin-top: 4px; }
-@media (max-width: 800px) {
-  .host-groups-body { max-height: 160px; }
-}
 </style>

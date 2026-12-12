@@ -9,5 +9,8 @@ import { useListHeight } from '../useListHeight'
 defineOptions({ inheritAttrs: false })
 const table = ref()
 const height = useListHeight(table)
-defineExpose({ clearSelection: () => table.value?.clearSelection() })
+defineExpose({
+  clearSelection: () => table.value?.clearSelection(),
+  sort: (prop, order) => table.value?.sort(prop, order)
+})
 </script>

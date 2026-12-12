@@ -42,9 +42,10 @@ const bundle = await build({
       args.path === 'vue-router' ? `export const useRoute=()=>({name:'connectRdp',params:{id:'local-ticket'},query:{width:'16',height:'16',name:'RDP GFX Fixture'}});`
       : args.path.endsWith('?worker') ? `export default class extends Worker {constructor(){super('${args.path.includes('rdpFrameWorker') ? '/rdp-worker.js' : '/vnc-worker.js'}')}}`
       : args.path.includes('/auth') ? `export const getToken=()=> 'fixture';`
-      : `export const desktopTicket=()=>Promise.resolve({data:{ticket:'fixture-ticket'}});export const deleteRdpTransferFile=()=>Promise.resolve({});export const downloadRdpTransferFile=()=>Promise.resolve(new Blob());
-        export const getRdpTransferFiles=()=>Promise.resolve({data:{...window.transferFixture,driveName:'SmartTransfer'}});
-        export const uploadRdpTransferFile=async(sessionId,file,onProgress)=>{const item={name:file.name,size:file.size,modifiedAt:Date.now()};window.transferFixture.uploads.push({...item,sessionId});window.transferFixture.files.push(item);onProgress?.({loaded:file.size,total:file.size});return {}};`
+      : `export const desktopTicket=()=>Promise.resolve({data:{ticket:'fixture-ticket'}});
+        export const driveList=async()=>({data:window.transferFixture.files});
+        export const driveUpload=async(sessionId,file,signal,onProgress)=>{const item={name:file.name,size:file.size,modified:Date.now()};window.transferFixture.uploads.push({...item,sessionId});window.transferFixture.files.push(item);onProgress(file.size)};
+        export const driveDownload=async()=>{};`
     }))
     builder.onResolve({ filter: /^@\// }, args => ({ path: path.join(ui, 'src', args.path.slice(2)) + '.js' }))
     builder.onLoad({ filter: /\.vue$/ }, async args => {
@@ -87,10 +88,24 @@ try {
   const errors = []; page.on('pageerror', error => errors.push(error.message))
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForFunction(() => Boolean(window.socket?.onmessage))
   const deliver = records => page.evaluate(items => { for (const bytes of items) window.socket.onmessage({ data: Uint8Array.from(bytes).buffer }) }, records)
-  await page.evaluate(() => window.socket.onmessage({ data: JSON.stringify({ type: 'ready', transport: 'gfx', width: 16, height: 16, sessionId: 'fixture', watermark: { enabled: false } }) }))
+  await page.evaluate(() => window.socket.onmessage({ data: JSON.stringify({ type: 'ready', transport: 'gfx', width: 16, height: 16, sessionId: 'fixture', watermark: { enabled: false },
+    clipboardUploadEnabled: true, clipboardDownloadEnabled: true, clipboardMaxChars: 16384, fileTransferEnabled: true,
+    fileTransferDriveName: 'PGFiles', fileTransferUploadEnabled: true, fileTransferDownloadEnabled: true, fileTransferMaxFileBytes: 1024 }) }))
   await deliver([packet(1, ints(16, 16)), command(1, 16, 16), command(2, 7, 16, 16, 0x20), command(4, 7, 0, 0, 0, 0), command(14, 1, 0), command(6, 7, 0x0000ff00, 1, 0, 0, 16, 16), packet(3, ints(1))])
   await page.waitForFunction(() => window.messages.some(m => m.type === 'frame-ack' && m.frameId === 1))
   assert.deepEqual(await page.evaluate(() => window.ackPixels[0]), { id: 1, pixel: [255, 0, 0, 255] })
+  await page.getByRole('button', { name: '剪贴板', exact: true }).click()
+  await page.getByLabel('本机文本').fill('远程会话示例')
+  await page.getByRole('button', { name: '粘贴到远程' }).click()
+  assert.deepEqual(await page.evaluate(() => window.messages.find(m => m.type === 'clipboard')), { type: 'clipboard', text: '远程会话示例', paste: true })
+  await page.evaluate(() => window.socket.onmessage({ data: JSON.stringify({ type: 'clipboard', text: 'remote text' }) }))
+  assert.equal(await page.getByLabel('远程文本').inputValue(), 'remote text')
+  await page.getByRole('button', { name: '文件传输', exact: true }).click()
+  await page.getByText(/tsclient/).waitFor()
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from('test') })
+  await page.getByRole('button', { name: '下载', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => window.transferFixture.uploads[0].sessionId), 'fixture')
+  await page.getByRole('button', { name: '收起交换面板' }).click()
   await page.locator('canvas:not(.desktop-cursor)').click({ position: { x: 5, y: 6 } }); await page.keyboard.press('a')
   await page.waitForFunction(() => window.messages.some(m => m.type === 'key' && m.key === 'a'))
   await verifyMouseRelease(page)

@@ -27,7 +27,14 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const base = `http://127.0.0.1:${server.address().port}`
 const endpointId = 'fixture-entry', ipId = 'fixture-ip', accountId = 'vnc-root'
 const asset = { fortressAssetId: 'fixture-asset', fortressEndpointId: endpointId, fortressAssetIpId: ipId,
-  protocol: 'vnc', assetName: 'VNC fixture', componentName: 'VNC 服务', ipAddress: '192.0.2.11', port: 5900, manualLogin: true, loginApprovalRequired: false }
+  protocol: 'vnc', assetName: 'VNC fixture', componentName: 'VNC 服务', ipAddress: '192.0.2.11', port: 5900, manualLogin: true, loginApprovalRequired: false,
+  assetGroupId: 'desktops' }
+const sshAsset = { fortressAssetId: 'host-ssh', fortressEndpointId: 'entry-ssh', fortressAssetIpId: 'ip-ssh',
+  protocol: 'ssh', assetName: 'SSH fixture', componentName: 'SSH 服务', ipAddress: '192.0.2.12', port: 22, assetGroupId: 'ops' }
+const dbAsset = { fortressAssetId: 'host-db', fortressEndpointId: 'entry-db', fortressAssetIpId: 'ip-db',
+  protocol: 'mysql', assetName: 'Database fixture', componentName: 'MySQL 服务', ipAddress: '192.0.2.13', port: 3306 }
+const hostGroups = [{ id: 'ops', groupName: '运维分组' }, { id: 'desktops', parentId: 'ops', groupName: '桌面子组' },
+  { id: 'empty', groupName: '无授权分组' }]
 const menu = { path: '/fortress/workbench/targets', name: 'FixtureTargets', hidden: true, component: 'fortress/targets/index', meta: { title: '我的资产' } }
 
 function packet(type, sequence, payload = Buffer.alloc(0)) {
@@ -90,13 +97,14 @@ try {
   const tickets = [], errors = []
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)))
   let passwordConfigured = true
+  let authorizedTargets = [asset, sshAsset, dbAsset]
   await context.route('**/prod-api/**', async route => {
     const url = new URL(route.request().url()), name = url.pathname.slice('/prod-api'.length)
     let result
     switch (name) {
       case '/getInfo': result = { user: { userId: 2, userName: 'fixture', nickName: 'Fixture' }, roles: ['operator'], permissions: ['fortress:target:list'] }; break
       case '/getRouters': result = { data: [menu] }; break
-      case '/fortress/my/targets': result = { data: [asset], hostGroups: [] }; break
+      case '/fortress/my/targets': result = { data: authorizedTargets, hostGroups }; break
       case '/fortress/my/accounts': result = { data: [{ id: accountId, account: 'root', passwordConfigured }] }; break
       case '/fortress/my/login-approval-required': result = { data: false }; break
       case '/fortress/desktop/tickets': tickets.push(route.request().postDataJSON()); result = { data: { ticket: `fixture-ticket-${tickets.length}` } }; break
@@ -106,18 +114,90 @@ try {
   })
   const page = await context.newPage()
   await page.goto(`${base}/fortress/workbench/targets`)
-  const assetsPanel = page.locator('.pg-page-body').filter({ has: page.getByRole('heading', { name: '资产分类' }) })
-  const category = assetsPanel.getByRole('button', { name: /远程桌面/ })
-  const search = assetsPanel.getByRole('textbox', { name: '搜索授权资产' })
+  const assetsPanel = page.locator('.pg-page-body').filter({ has: page.getByRole('heading', { name: '主机分组', exact: true }) })
+  const sidebar = assetsPanel.getByRole('complementary', { name: '主机分组', exact: true })
+  const tree = sidebar.getByRole('tree', { name: '授权主机分组' })
+  const results = assetsPanel.locator('.pg-target-content')
+  const columnBounds = () => Promise.all([sidebar.boundingBox(), results.boundingBox()])
+  const categories = results.getByRole('radiogroup', { name: '资产分类' })
+  const segments = categories.locator('.el-radio-button__inner')
+  const chooseCategory = label => segments.filter({ hasText: label }).click()
+  const chooseGroup = label => tree.getByText(label, { exact: true }).click()
+  const groupItem = id => tree.locator(`[role="treeitem"][data-key="${id}"]`)
+  const childGroups = node => node.locator(':scope > [role="group"] > [role="treeitem"]')
+  const groupKeys = nodes => nodes.evaluateAll(items => items.map(item => item.dataset.key))
+  const toggleGroup = id => groupItem(id).locator(':scope > .el-tree-node__content > .el-tree-node__expand-icon').click()
+  const search = results.getByRole('textbox', { name: '搜索授权资产' })
   const assetCards = assetsPanel.locator('.pg-target-card')
+  const cardNames = () => assetCards.getByRole('heading').allTextContents()
   await assetCards.getByRole('heading', { name: asset.assetName }).waitFor()
   assert.equal(await assetsPanel.count(), 1)
   assert.equal(await assetsPanel.locator('.pg-page-body').count(), 0)
   assert.equal(await assetsPanel.locator('.pg-target-filter').evaluate(node => getComputedStyle(node).borderTopWidth), '0px')
   assert.equal(await assetsPanel.getByRole('link', { name: '运维终端' }).count(), 1)
-  assert.ok(await category.evaluate(node => node.getBoundingClientRect().right < document.querySelector('.pg-target-filter').getBoundingClientRect().left))
-  await category.click()
-  assert.equal(await category.getAttribute('aria-pressed'), 'true')
+  const [left, right] = await columnBounds()
+  assert.ok(left && right)
+  assert.ok(Math.abs(left.width - 224) <= 1)
+  assert.ok(Math.abs(left.y - right.y) <= 1 && Math.abs(right.x - left.x - left.width - 16) <= 1)
+  assert.deepEqual(await sidebar.evaluate(node => {
+    const style = getComputedStyle(node)
+    return [style.borderTopWidth, style.borderLeftWidth, style.borderTopLeftRadius]
+  }), ['1px', '1px', '6px'])
+  const [searchBox, categoryBox] = await Promise.all([results.locator('.pg-target-filters > .el-input').boundingBox(), categories.boundingBox()])
+  assert.ok(searchBox && categoryBox && searchBox.x + searchBox.width <= categoryBox.x)
+  assert.ok(Math.abs(searchBox.y + searchBox.height / 2 - categoryBox.y - categoryBox.height / 2) <= 2)
+  assert.deepEqual((await segments.allTextContents()).map(text => text.trim()), ['全部资产 (3)', 'SSH 主机 (1)', '数据库 (1)', '远程桌面 (1)'])
+  assert.ok(await categories.evaluate(group => {
+    const clip = group.getBoundingClientRect()
+    const segments = group.querySelectorAll('.el-radio-button__inner')
+    const first = segments[0].getBoundingClientRect(), last = segments[segments.length - 1].getBoundingClientRect()
+    const outline = Number.parseFloat(getComputedStyle(segments[0]).outlineWidth)
+    return outline > 0 && Math.min(first.left - clip.left, first.top - clip.top, clip.bottom - first.bottom, clip.right - last.right) >= outline
+  }), 'The scroll container preserves the outside borders of the category control')
+  assert.equal(await categories.getByRole('radio', { name: '全部资产 (3)', exact: true }).isChecked(), true)
+  assert.equal(await tree.getByText('无授权分组', { exact: true }).count(), 0)
+  assert.deepEqual(await cardNames(), [asset.assetName, sshAsset.assetName, dbAsset.assetName])
+
+  // All authorized groups (including ungrouped assets) are descendants of a single root.
+  assert.deepEqual(await groupKeys(tree.locator(':scope > [role="treeitem"]')), ['all'])
+  assert.deepEqual(await groupKeys(childGroups(groupItem('all'))), ['ops', 'ungrouped'])
+  assert.deepEqual(await groupKeys(childGroups(groupItem('ops'))), ['desktops'])
+  assert.equal(await tree.locator('.target-group-icon svg').count(), 4)
+  assert.equal(await groupItem('all').getAttribute('aria-expanded'), 'true')
+  await toggleGroup('all')
+  await tree.getByText('运维分组', { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await groupItem('all').getAttribute('aria-expanded'), 'false')
+  assert.deepEqual(await cardNames(), [asset.assetName, sshAsset.assetName, dbAsset.assetName])
+  await toggleGroup('all')
+  await tree.getByText('桌面子组', { exact: true }).waitFor()
+  await chooseGroup('桌面子组')
+  assert.deepEqual(await cardNames(), [asset.assetName])
+  await toggleGroup('ops')
+  await tree.getByText('桌面子组', { exact: true }).waitFor({ state: 'hidden' })
+  assert.deepEqual(await cardNames(), [asset.assetName])
+  await toggleGroup('ops')
+  await tree.getByText('桌面子组', { exact: true }).waitFor()
+  await chooseGroup('全部主机')
+  assert.deepEqual(await cardNames(), [asset.assetName, sshAsset.assetName, dbAsset.assetName])
+
+  await chooseGroup('未分组')
+  assert.deepEqual(await cardNames(), [dbAsset.assetName])
+  authorizedTargets = [asset, sshAsset]
+  await results.getByRole('button', { name: '刷新授权' }).click()
+  await results.getByText('共 2 个连接入口').waitFor()
+  assert.equal(await tree.getByText('未分组', { exact: true }).count(), 0)
+  assert.equal(await tree.locator('.el-tree-node.is-current > .el-tree-node__content').textContent(), '全部主机')
+
+  await chooseGroup('运维分组')
+  assert.deepEqual(await cardNames(), [asset.assetName, sshAsset.assetName])
+  await chooseCategory('SSH 主机')
+  assert.deepEqual(await cardNames(), [sshAsset.assetName])
+  await chooseGroup('桌面子组')
+  await results.getByText('没有匹配的资产，请调整筛选条件').waitFor()
+  await chooseCategory('远程桌面')
+  assert.equal(await categories.getByRole('radio', { name: /远程桌面/ }).isChecked(), true)
+  assert.equal(await categories.getByRole('radio', { name: /SSH 主机/ }).isChecked(), false)
+  assert.deepEqual(await cardNames(), [asset.assetName])
   await search.fill('不存在的资产')
   await assetsPanel.getByText('没有匹配的资产，请调整筛选条件').waitFor()
   await search.fill('192.0.2.11')
@@ -126,7 +206,10 @@ try {
   await assetsPanel.getByRole('row').filter({ hasText: asset.assetName }).waitFor()
   await assetsPanel.getByText('卡片', { exact: true }).click()
   await page.setViewportSize({ width: 600, height: 850 })
-  assert.ok(await category.evaluate(node => node.getBoundingClientRect().bottom < document.querySelector('.pg-target-filter').getBoundingClientRect().top))
+  const [upper, lower] = await columnBounds()
+  assert.ok(upper && lower)
+  assert.ok(Math.abs(upper.x - lower.x) <= 1 && Math.abs(upper.width - lower.width) <= 1)
+  assert.ok(Math.abs(lower.y - upper.y - upper.height - 16) <= 1)
   await assetCards.getByRole('heading', { name: asset.assetName }).waitFor()
   await page.setViewportSize({ width: 1900, height: 850 })
   await search.fill('')

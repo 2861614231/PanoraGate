@@ -1,7 +1,7 @@
 <template>
   <div v-loading="loading">
     <h3>SSH 主机指纹</h3>
-    <el-alert title="当前版本跳过目标服务器主机指纹校验，未登记指纹也可以连接。下方记录仅保留作兼容，不参与连接准入或实际审计指纹。" type="warning" :closable="false" show-icon />
+    <el-alert title="请从可信渠道核对并登记当前 IP 和端口的 SHA256 指纹。已登记时 SSH 会在认证前校验；未登记时仅允许普通终端，禁止 SFTP。" type="warning" :closable="false" show-icon />
     <el-table :data="keys"><el-table-column prop="hostAddress" label="IP" width="160" /><el-table-column prop="port" label="端口" width="80" /><el-table-column prop="fingerprint" label="SHA256 指纹" min-width="330" /><el-table-column width="70"><template #default="{ row }"><el-button link type="danger" @click="removeKey(row)">删除</el-button></template></el-table-column></el-table>
     <el-form label-width="100px" class="key-form"><el-form-item label="资产 IP"><el-select v-model="key.ipId"><el-option v-for="ip in ips" :key="ip.id" :value="ip.id" :label="ip.ipAddress" /></el-select></el-form-item><el-form-item label="SHA256 指纹"><el-input v-model="key.fingerprint" placeholder="SHA256:..." maxlength="64" /></el-form-item><el-form-item><el-button :loading="saving" @click="saveKey">登记 / 替换指纹</el-button></el-form-item></el-form>
     <h3>运维策略</h3>

@@ -3,30 +3,46 @@
     <HostTerminalWorkspace v-if="terminalWorkspace" :hosts="rows" :host-groups="hostGroups" :loading="loading" :sessions="terminalSessions" :connection-dialog-id="terminalDialogId"
       v-model:active-session="activeTerminalSession" @select-host="showAccounts" @refresh="load" @close-session="closeTerminalSession">
       <template #terminal="{ session, preferences, active, register, onShortcut }">
-        <AssetConnectionConsole :register="register" :connection="session.connection" :address="session.address" :preferences="preferences" :active="active"
+        <AssetConnectionConsole :files="session.files" @open-files="openDesktopFiles(session)" @close-files="session.files = null"
+          @files-sent="clearConnectionCredentials(session.files)" :register="register" :connection="session.connection" :address="session.address" :preferences="preferences" :active="active"
           @credentials-sent="clearConnectionCredentials(session.connection)" @shortcut="onShortcut" />
       </template>
     </HostTerminalWorkspace>
     <section v-else-if="assetConnection" class="pg-direct-connection" aria-label="资产连接" v-loading="loading || startingDirectConnection">
-      <AssetConnectionConsole v-if="directSession" :connection="directSession.connection"
+      <AssetConnectionConsole v-if="directSession" :files="directSession.files" @open-files="openDesktopFiles(directSession)"
+        @close-files="directSession.files = null" @files-sent="clearConnectionCredentials(directSession.files)" :connection="directSession.connection"
         :address="directSession.address" :preferences="directPreferences" active label-actions
         @credentials-sent="clearConnectionCredentials(directSession.connection)" />
       <el-result v-else-if="!loading && !startingDirectConnection" class="pg-direct-empty" icon="warning" :title="directError">
         <template #extra><router-link to="/fortress/workbench/targets"><el-button>返回我的资产</el-button></router-link></template>
       </el-result>
     </section>
-    <div v-else class="pg-page-body pg-target-layout">
-      <aside class="pg-protocol-panel" aria-labelledby="target-categories-title">
-        <header class="pg-panel-caption"><h2 id="target-categories-title">资产分类</h2></header>
-        <div class="pg-category-list">
-          <button v-for="category in categories" :key="category.value" type="button" class="pg-category" :class="{ 'is-active': protocol === category.value }" :aria-pressed="protocol === category.value" @click="protocol = category.value">
-            <span class="pg-category-name"><el-icon><component :is="category.icon" /></el-icon>{{ category.label }}</span><span class="pg-category-count">{{ category.count }}</span>
-          </button>
+    <div v-else class="pg-page-body pg-host-layout">
+      <aside class="pg-host-sidebar" aria-labelledby="target-groups-title">
+        <header class="pg-host-sidebar-header"><h2 id="target-groups-title">主机分组</h2></header>
+        <div class="pg-host-group-tree" v-loading="loading">
+          <el-tree :data="groupTree" node-key="id" :props="{ label: 'groupName' }" :indent="16"
+            highlight-current :current-node-key="selectedGroup" :expand-on-click-node="false" default-expand-all
+            aria-label="授权主机分组" @node-click="item => selectedGroup = item.id">
+            <template #default="{ node, data }">
+              <span class="target-group-node">
+                <el-icon class="target-group-icon" aria-hidden="true"><FolderOpened v-if="!node.isLeaf && node.expanded" /><Folder v-else /></el-icon>
+                <span class="target-group-name" :title="data.groupName">{{ data.groupName }}</span>
+              </span>
+            </template>
+          </el-tree>
         </div>
       </aside>
       <section class="pg-target-content" aria-labelledby="target-results-title">
         <div class="pg-list-toolbar pg-target-filter">
-          <el-input v-model="keyword" clearable prefix-icon="Search" aria-label="搜索授权资产" placeholder="搜索资产、IP 或入口名称" />
+          <div class="pg-list-filters pg-target-filters">
+            <el-input v-model="keyword" clearable prefix-icon="Search" aria-label="搜索授权资产" placeholder="搜索资产、IP 或入口名称" />
+            <el-radio-group v-model="selectedCategory" class="pg-target-categories" aria-label="资产分类">
+              <el-radio-button v-for="category in categories" :key="category.value" :value="category.value">
+                {{ category.label }} ({{ category.count }})
+              </el-radio-button>
+            </el-radio-group>
+          </div>
           <div class="pg-target-actions">
             <el-button tag="a" icon="Monitor" :href="workspaceHref" target="_blank" rel="noopener">运维终端</el-button>
             <el-button icon="Refresh" :loading="loading" @click="load">刷新授权</el-button>
@@ -37,8 +53,8 @@
           </div>
         </div>
         <div class="pg-target-results" v-loading="loading">
-          <div class="pg-section-title"><h2 id="target-results-title">{{ categories.find(item => item.value === protocol)?.label }}</h2><span>共 {{ filtered.length }} 个连接入口</span></div>
-          <ListTable v-if="viewMode === 'list'" :data="pageRows" :row-key="row => row.fortressEndpointId + ':' + row.fortressAssetIpId" :empty-text="keyword || protocol ? '没有匹配的资产，请调整筛选条件' : '暂无授权资产，请联系管理员分配资源授权'">
+          <div class="pg-section-title"><h2 id="target-results-title">{{ categories.find(item => item.value === selectedCategory)?.label }}</h2><span>共 {{ filtered.length }} 个连接入口</span></div>
+          <ListTable v-if="viewMode === 'list'" :data="pageRows" :row-key="row => row.fortressEndpointId + ':' + row.fortressAssetIpId" :empty-text="emptyAssetText">
             <el-table-column label="资产名称" min-width="200"><template #default="{ row }"><div class="pg-identity"><span class="pg-identity-icon"><el-icon><Monitor /></el-icon></span><div><strong :title="row.assetName">{{ row.assetName }}</strong><span class="pg-secondary">{{ row.componentName }}</span></div></div></template></el-table-column>
             <el-table-column label="连接地址" min-width="180"><template #default="{ row }"><span class="pg-mono">{{ row.ipAddress }}:{{ row.port }}</span></template></el-table-column>
             <el-table-column label="协议" width="135"><template #default="{ row }"><ProtocolBadge :protocol="row.protocol" /></template></el-table-column>
@@ -52,19 +68,20 @@
                 <el-button type="primary" plain icon="Connection" @click="showAccounts(row)">{{ row.loginApprovalRequired ? '连接资产' : '选择账号并连接' }}</el-button>
               </article>
             </div>
-            <el-empty v-else :description="keyword || protocol ? '没有匹配的资产，请调整筛选条件' : '暂无授权资产，请联系管理员分配资源授权'" />
+            <el-empty v-else :description="emptyAssetText" />
           </ListViewport>
           <ListPagination v-model:page="page" v-model:page-size="pageSize" :total="total" />
         </div>
       </section>
     </div>
-    <Teleport v-if="!assetConnection" :to="dialogContainer || 'body'" :disabled="!terminalWorkspace" defer>
+    <Teleport v-if="!assetConnection || fileParent" :to="dialogContainer || 'body'" :disabled="!terminalWorkspace" defer>
     <el-dialog v-model="dialog" title="连接资产" :width="approvalRequired ? 'min(800px, 96vw)' : 'min(640px, 96vw)'" destroy-on-close @close="closeAccounts">
       <div v-if="target" class="pg-connection-target">
         <strong>{{ target.assetName }}</strong>
         <span class="pg-mono pg-secondary">{{ target.ipAddress }}:{{ target.port }}</span>
         <ProtocolBadge :protocol="target.protocol" />
       </div>
+      <el-alert v-if="fileParent" type="info" :closable="false" title="通过同一主机的 SSH 入口打开 SFTP。请使用已授权的 SSH 账号，桌面密码不会复用。" />
       <el-form v-if="connectionProtocols.length > 1 || protocolTargets.length > 1" class="pg-entry-form" label-width="76px">
         <el-form-item v-if="connectionProtocols.length > 1" label="协议">
           <el-radio-group class="pg-connection-options" :model-value="target.protocol" aria-label="协议" @change="changeConnectionProtocol">
@@ -80,7 +97,7 @@
       </el-form>
       <p v-if="openingAccounts" class="pg-connection-loading" role="status">正在读取连接权限…</p>
       <el-result v-else-if="accountsError" icon="warning" title="无法读取连接权限">
-        <template #extra><el-button @click="showAccounts(target)">重试</el-button></template>
+        <template #extra><el-button @click="showAccounts(target, fileParent)">重试</el-button></template>
       </el-result>
       <div v-else class="pg-connection-main" :class="{ 'has-approval': approvalRequired }">
         <section v-if="approvalRequired" class="pg-pass-panel" aria-label="可用登录凭证">
@@ -123,6 +140,12 @@
             <p v-else-if="selectedLogin" class="pg-credential-summary">将使用服务端保存的托管{{ target.protocol === 'vnc' ? ' VNC ' : '' }}密码，无需手动输入。</p>
             <el-form-item v-if="needsDatabase" label="数据库" required>
               <el-input v-model="database" maxlength="128" autocomplete="off" />
+            </el-form-item>
+            <el-form-item v-if="!fileParent && target.protocol === 'ssh'" label="连接模式">
+              <el-radio-group v-model="filesOnly" size="small" aria-label="连接模式">
+                <el-radio-button :value="false">SSH 终端</el-radio-button>
+                <el-radio-button :value="true">SFTP 文件管理</el-radio-button>
+              </el-radio-group>
             </el-form-item>
             <el-form-item class="pg-connect-action">
               <el-button type="primary" native-type="submit" :disabled="!canConnect || (approvalRequired && !matchesSelectedApproval)">{{ approvalRequired ? '登录' : '网页登录' }}</el-button>
@@ -189,7 +212,8 @@ import * as desktopApi from '@/api/fortress/desktop'
 import AssetConnectionConsole from '../components/AssetConnectionConsole.vue'
 import HostTerminalWorkspace from '../components/HostTerminalWorkspace.vue'
 import * as databaseApi from '@/api/fortress/database'
-import { defaults as terminalDefaults } from '../components/hostTerminalState.js'
+import { ALL_HOSTS, descendants } from '../assets/hostGroups.js'
+import { connectionGroups, groupKey, defaults as terminalDefaults } from '../components/hostTerminalState.js'
 import { HOST_TERMINAL_ROUTE } from '@/utils/menuNavigation.mjs'
 import { openConnectionWindow, receiveConnection } from './connectionWindow.js'
 import { connectionFamily } from './connectionProtocol.js'
@@ -199,6 +223,7 @@ import { approvalTime, authorizationPeriod } from '../login-approvals/approvalSt
 import { approvalHistoryLocation } from '../login-approvals/approvalHistory.js'
 const props = defineProps({ terminalWorkspace: Boolean, assetConnection: Boolean })
 const router = useRouter(), route = useRoute()
+const filesOnly = ref(false), fileParent = shallowRef(null)
 const terminalDialogId = `pg-terminal-dialogs-${useId()}`
 const dialogContainer = computed(() => props.terminalWorkspace ? `#${terminalDialogId}` : undefined)
 const terminalSessions = ref([]), activeTerminalSession = ref('new')
@@ -221,7 +246,7 @@ const selectedApprovalHours = ref(null)
 const selected = computed(() => target.value ? `${target.value.assetName} · ${target.value.ipAddress}:${target.value.port}` : '')
 const openingAccounts = ref(false), accountsError = ref(false), refreshingPasses = ref(false)
 const targetKey = row => `${row.fortressEndpointId}:${row.fortressAssetIpId}`
-const connectionTargets = computed(() => props.assetConnection || !target.value?.fortressAssetId
+const connectionTargets = computed(() => fileParent.value ? desktopFileTargets(fileParent.value) : props.assetConnection || !target.value?.fortressAssetId
   ? [] : rows.value.filter(row => row.fortressAssetId === target.value.fortressAssetId))
 const connectionProtocols = computed(() => protocolChoices(connectionTargets.value))
 const protocolTargets = computed(() => connectionTargets.value.filter(entry => entry.protocol === target.value?.protocol))
@@ -234,16 +259,32 @@ const fixedApprovalAccount = computed(() => !!selectedApproval.value && selected
 const matchesSelectedApproval = computed(() => selectedApproval.value?.accountId === '*' ||
   (selectedApproval.value?.accountId === 'manual' ? manualMode.value && (!needsUsername.value || approvalIdentity.value?.manualUsername === selectedApproval.value.accountName)
     : selectedApproval.value?.accountId === approvalIdentity.value?.accountId))
-const protocol = ref(''), viewMode = ref('cards')
+const selectedGroup = ref(ALL_HOSTS), selectedCategory = ref(''), viewMode = ref('cards')
+const groupTree = computed(() => [{ id: ALL_HOSTS, groupName: '全部主机',
+  children: connectionGroups(hostGroups.value, rows.value) }])
+const groupedTargets = computed(() => {
+  if (selectedGroup.value === ALL_HOSTS) return rows.value
+  const ids = descendants(hostGroups.value, selectedGroup.value)
+  return rows.value.filter(row => ids.has(groupKey(row)))
+})
+watch(groupedTargets, items => {
+  if (!items.length && selectedGroup.value !== ALL_HOSTS) selectedGroup.value = ALL_HOSTS
+})
 const categoryDefinitions = [
-  { value: '', label: '全部资产', icon: 'Grid' },
-  { value: 'ssh', label: 'SSH 主机', icon: 'Monitor' },
-  { value: 'database', label: '数据库', icon: 'Coin' },
-  { value: 'desktop', label: '远程桌面', icon: 'FullScreen' }
+  { value: '', label: '全部资产' },
+  { value: 'ssh', label: 'SSH 主机' },
+  { value: 'database', label: '数据库' },
+  { value: 'desktop', label: '远程桌面' }
 ]
 function matchesCategory(row, value) { return !value || connectionFamily(row.protocol) === value }
-const categories = computed(() => categoryDefinitions.map(item => ({ ...item, count: rows.value.filter(row => matchesCategory(row, item.value)).length })))
-const filtered = computed(() => rows.value.filter(row => matchesCategory(row, protocol.value) && [row.assetName, row.ipAddress, row.protocol, row.componentName].some(value => String(value ?? '').toLowerCase().includes(keyword.value.trim().toLowerCase()))))
+const categories = computed(() => categoryDefinitions.map(item => ({
+  ...item, count: groupedTargets.value.filter(row => matchesCategory(row, item.value)).length
+})))
+const searchTerm = computed(() => keyword.value.trim().toLowerCase())
+const filtered = computed(() => groupedTargets.value.filter(row => matchesCategory(row, selectedCategory.value) &&
+  [row.assetName, row.ipAddress, row.protocol, row.componentName].some(value => String(value ?? '').toLowerCase().includes(searchTerm.value))))
+const emptyAssetText = computed(() => searchTerm.value || selectedCategory.value || selectedGroup.value !== ALL_HOSTS
+  ? '没有匹配的资产，请调整筛选条件' : '暂无授权资产，请联系管理员分配资源授权')
 async function load() {
   loading.value = true
   try {
@@ -273,16 +314,33 @@ async function loadDirectEntry(launchHash) {
 }
 function changeConnectionTarget(key) {
   const row = protocolTargets.value.find(entry => targetKey(entry) === key)
-  if (row) void showAccounts(row)
+  if (row) void showAccounts(row, fileParent.value)
 }
 function changeConnectionProtocol(protocol) {
   const row = targetForProtocol(connectionTargets.value, protocol, target.value.fortressAssetIpId)
   if (row) void showAccounts(row)
 }
-async function showAccounts(row) {
+function desktopFileTargets(session) {
+  const { endpointId, ipId } = session.connection
+  const host = rows.value.find(r => r.fortressEndpointId === endpointId && r.fortressAssetIpId === ipId)
+  return !host?.fortressAssetId ? [] : rows.value.filter(r => r.protocol === 'ssh' && r.fortressAssetId === host.fortressAssetId && r.fortressAssetIpId === ipId)
+}
+function openDesktopFiles(session) {
+  const endpoint = desktopFileTargets(session)[0]
+  if (!endpoint) {
+    ElMessage.warning(session.connection.protocol === 'rdp'
+      ? '当前未启用 RDP 交换盘，请在角色资源授权中开启交换盘，并确认目标允许驱动器重定向。'
+      : '此主机 IP 没有可用的 SSH 入口，请先配置并授权 SSH 账号与 SFTP 文件权限。')
+    return
+  }
+  void showAccounts(endpoint, session)
+}
+async function showAccounts(row, parent = null) {
   if (!connectionFamily(row.protocol)) { ElMessage.warning(unsupportedProtocol); return }
   const request = ++accountRequest
   resetLogin()
+  fileParent.value = parent?.connection ? parent : null
+  filesOnly.value = !!fileParent.value
   target.value = row
   directError.value = ''
   accounts.value = []; targetPasses.value = []; approvalRequired.value = null; selectedPassId.value = null
@@ -303,7 +361,7 @@ async function showAccounts(row) {
   } catch { if (request === accountRequest) accountsError.value = true }
   finally { if (request === accountRequest) openingAccounts.value = false }
 }
-function closeAccounts() { ++accountRequest; openingAccounts.value = false; refreshingPasses.value = false; applyVisible.value = false; selectedPassId.value = null; resetLogin() }
+function closeAccounts() { fileParent.value = null; ++accountRequest; openingAccounts.value = false; refreshingPasses.value = false; applyVisible.value = false; selectedPassId.value = null; resetLogin() }
 async function loadApprovals() {
   if (approvalRequired.value !== true) return
   const request = accountRequest, refresh = ++approvalRefreshRequest
@@ -317,6 +375,13 @@ async function loadApprovals() {
   }
 }
 function openConnection(payload) {
+  if (fileParent.value) {
+    if (!payload.filesOnly || !desktopFileTargets(fileParent.value).some(r => r.fortressEndpointId === payload.endpointId && r.fortressAssetIpId === payload.ipId)) return
+    fileParent.value.files = payload
+    dialog.value = false
+    resetLogin()
+    return
+  }
   if (!connectionFamily(payload.protocol)) { ElMessage.warning(unsupportedProtocol); return }
   if (!props.terminalWorkspace) {
     const opened = openConnectionWindow(hash => router.resolve({ name: 'FortressAssetConnection',
@@ -341,7 +406,7 @@ function closeTerminalSession(id) {
 }
 function connect(identity) {
   openConnection({ endpointId: target.value.fortressEndpointId, ipId: target.value.fortressAssetIpId,
-    protocol: target.value.protocol, ...identity })
+    protocol: target.value.protocol, ...(target.value.protocol === 'ssh' && filesOnly.value ? { filesOnly: true } : {}), ...identity })
 }
 function connectSelected() {
   if (approvalRequired.value !== false) return
@@ -426,7 +491,7 @@ onMounted(startApprovalRefresh)
 onActivated(startApprovalRefresh)
 onDeactivated(stopApprovalRefresh)
 onBeforeUnmount(stopApprovalRefresh)
-const { page, pageSize, total, pageRows } = useClientPagination(filtered, [protocol, keyword])
+const { page, pageSize, total, pageRows } = useClientPagination(filtered, [selectedGroup, selectedCategory, keyword])
 </script>
 <style scoped>
 .pg-approval-presets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -483,23 +548,18 @@ const { page, pageSize, total, pageRows } = useClientPagination(filtered, [proto
   --color-fill-2: #353535; --color-fill-3: #434343; --color-border-2: #565656;
   --arcoblue-6: 117, 150, 255;
 }
-.pg-target-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 16px; }
-.pg-protocol-panel { min-width: 0; margin: 0; padding: 0; background: transparent; border-right: 1px solid var(--pg-border); line-height: normal; }
-.pg-panel-caption { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-bottom: 1px solid var(--pg-border); }
-.pg-panel-caption h2 { margin: 0; color: var(--pg-text); font-size: 16px; font-weight: 600; }
-.pg-category-list { padding: 8px; }
-.pg-category { width: 100%; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--pg-text); display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left; }
-.pg-category:hover { background: var(--pg-hover); }
-.pg-category.is-active { background: var(--pg-accent-soft); color: var(--el-color-primary); font-weight: 600; }
-.pg-category:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
-.pg-category-name { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.pg-category-count { font-size: 11px; font-variant-numeric: tabular-nums; opacity: .8; }
+.target-group-node { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding-right: 8px; }
+.target-group-icon { flex: none; font-size: 15px; }
+.target-group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-target-content { min-width: 0; }
 .pg-target-filter { padding-bottom: 10px; border-bottom: 1px solid var(--pg-border); }
-.pg-target-filter > .el-input { flex: 1 1 230px; max-width: 320px; min-width: 0; }
-.pg-target-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pg-target-filters { min-width: 0; max-width: 100%; }
+/* Keep the button outlines and keyboard focus rings inside the scroll area. */
+.pg-target-categories { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding: 3px; }
+.pg-target-categories :deep(.el-radio-button) { flex: none; }
+.pg-target-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; margin-inline-start: auto; }
 .pg-target-actions > .el-button + .el-button { margin-left: 0; }
-.pg-target-filter :deep(.el-radio-button__inner) { display: flex; align-items: center; gap: 6px; }
+.pg-target-actions :deep(.el-radio-button__inner) { display: flex; align-items: center; gap: 6px; }
 .pg-section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; }
 .pg-section-title h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .pg-section-title > span { color: var(--pg-muted); font-size: 12px; }
@@ -513,13 +573,6 @@ const { page, pageSize, total, pageRows } = useClientPagination(filtered, [proto
 .pg-connection-hint { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--pg-muted); line-height: 1.8; padding: 17px 3px; }
 .pg-connection-hint .el-icon { margin-top: 4px; flex-shrink: 0; }
 @media (max-width: 800px) {
-  .pg-target-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .pg-protocol-panel { border-right: 0; border-bottom: 1px solid var(--pg-border); }
-  .pg-panel-caption { min-height: auto; padding: 0 0 6px; border: 0; }
-  .pg-panel-caption h2 { font-size: 13px; }
-  .pg-category-list { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
-  .pg-category { width: auto; }
-  .pg-target-filter > .el-input { flex-basis: 100%; max-width: none; }
   .pg-section-title { flex-wrap: wrap; }
 }
 </style>

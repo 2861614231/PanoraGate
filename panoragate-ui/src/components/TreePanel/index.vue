@@ -1,11 +1,11 @@
 <template>
-  <div class="tree-sidebar" :class="{ collapsed: collapsed, resizing: isResizing, 'no-initial-transition': isLoadingFromStorage}" :style="{ width: sidebarWidth + 'px' }">
+  <aside class="pg-host-sidebar tree-sidebar" :aria-label="title" :class="{ collapsed: collapsed, resizing: isResizing, 'no-initial-transition': isLoadingFromStorage}" :style="{ width: sidebarWidth + 'px' }">
     <!-- 右侧拖动条 -->
     <div v-if="!collapsed" class="resize-handle" @mousedown="startResize" @touchstart="startResize" :class="{ active: isResizing }" />
-    <div class="tree-header">
-      <span class="tree-title" v-show="!collapsed">
-        <el-icon><component :is="titleIcon" /></el-icon> {{ title }}
-      </span>
+    <div class="pg-host-sidebar-header tree-header">
+      <h2 class="tree-title" v-show="!collapsed">
+        <el-icon aria-hidden="true"><component :is="titleIcon" /></el-icon>{{ title }}
+      </h2>
       <div class="tree-actions" v-show="!collapsed">
         <el-tooltip :content="isExpandedAll ? '收起全部' : '展开全部'" placement="right">
           <el-icon class="tree-action-icon" @click="toggleExpandAll">
@@ -38,7 +38,7 @@
       </el-input>
     </div>
 
-    <div class="tree-wrap" v-show="!collapsed">
+    <div class="pg-host-group-tree tree-wrap" v-show="!collapsed">
       <el-tree 
         ref="treeRef" 
         :data="treeData" 
@@ -48,6 +48,9 @@
         :default-expand-all="defaultExpandAll"
         :default-expanded-keys="defaultExpandedKeys"
         :node-key="nodeKey"
+        :indent="14"
+        highlight-current
+        :aria-label="`${title}树`"
         :check-strictly="checkStrictly"
         :show-checkbox="showCheckbox"
         @node-click="onNodeClick"
@@ -68,7 +71,7 @@
         </template>
       </el-tree>
     </div>
-  </div>
+  </aside>
 </template>
 
 <script setup>
@@ -144,7 +147,7 @@ const props = defineProps({
   // 默认宽度
   defaultWidth: {
     type: Number,
-    default: 220
+    default: 224
   },
   // 收起时的宽度
   collapsedWidth: {
@@ -550,9 +553,7 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .tree-sidebar {
   flex-shrink: 0;
-  width: 220px;
-  background: #fff;
-  border-right: 1px solid #e8eaed;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -589,11 +590,11 @@ onBeforeUnmount(() => {
   transition: background 0.2s;
   
   &:hover {
-    background: rgba(64, 158, 255, 0.3);
+    background: var(--pg-accent-soft);
   }
   
   &.active {
-    background: rgba(64, 158, 255, 0.5);
+    background: var(--el-color-primary-light-7);
   }
 }
 
@@ -608,14 +609,14 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 15px;
   height: 20px;
-  background: #fff;
+  background: var(--pg-surface);
   border-radius: 0 4px 4px 0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   transition: all 0.2s ease;
   
   .tree-sidebar.collapsed & {
     right: 0;
-    background: #f7f8fa;
+    background: var(--pg-subtle);
     border-radius: 0 4px 4px 0;
   }
   
@@ -626,40 +627,31 @@ onBeforeUnmount(() => {
 
 .collapse-button {
   font-size: 20px;
-  color: #909399;
+  color: var(--pg-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
   transition: all 0.2s;
   
   &:hover {
-    color: #409eff;
-    background: #ecf5ff;
+    color: var(--el-color-primary);
+    background: var(--pg-hover);
   }
 }
 
 .tree-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 10px;
-  height: 40px;
-  border-bottom: 1px solid #e8eaed;
-  background: #f7f8fa;
   flex-shrink: 0;
 
   .tree-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #303133;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
 
     .el-icon {
-      color: #409eff;
+      color: var(--el-color-primary);
       font-size: 16px;
     }
   }
@@ -674,64 +666,30 @@ onBeforeUnmount(() => {
 
 .tree-action-icon {
   font-size: 20px;
-  color: #909399;
+  color: var(--pg-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
   transition: all 0.2s;
 
   &:hover {
-    color: #409eff;
-    background: #ecf5ff;
+    color: var(--el-color-primary);
+    background: var(--pg-hover);
   }
 }
 
 .tree-search {
-  padding: 10px 10px 4px;
+  padding: 8px 8px 0;
   flex-shrink: 0;
 }
 
 .tree-wrap {
-  flex: 1;
-  overflow-y: auto;
-  padding: 6px 6px 12px;
-  
-  .tree-sidebar.resizing & {
-    overflow: hidden;
-  }
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
-    border-radius: 4px;
-    
-    &:hover {
-      background: #c0c4cc;
-    }
-  }
-
-  :deep(.el-tree-node__content) {
-    height: 32px;
-    border-radius: 4px;
-    margin-bottom: 1px;
-
-    &:hover {
-      background: #f0f7ff;
-    }
-  }
-
-  :deep(.el-tree-node.is-current > .el-tree-node__content) {
-    background: #e6f0fd;
-    color: #409eff;
-    font-weight: 600;
-
-    .node-icon {
-      color: #409eff !important;
-    }
-  }
+  .tree-sidebar.resizing & { overflow: hidden; }
 }
 
 .tree-node {
@@ -743,7 +701,7 @@ onBeforeUnmount(() => {
 
   .node-icon {
     font-size: 14px;
-    color: #f5a623;
+    color: var(--pg-muted);
     flex-shrink: 0;
   }
 
@@ -752,5 +710,15 @@ onBeforeUnmount(() => {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+:deep(.el-tree-node.is-current > .el-tree-node__content) .node-icon { color: inherit; }
+
+@media (max-width: 800px) {
+  .tree-sidebar { width: 100% !important; transition: none; }
+  .resize-handle { display: none; }
+  .tree-header { padding-inline-end: 36px; }
+  .tree-sidebar.collapsed .tree-title { display: flex !important; }
+  .collapse-button-container { top: 22px; right: 8px; box-shadow: none; }
+  .tree-sidebar.collapsed .collapse-button-container { right: 8px; }
 }
 </style>

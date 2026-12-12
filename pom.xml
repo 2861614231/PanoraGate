@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	
-    <groupId>com.panoragate</groupId>
+    <groupId>com.panora.gate</groupId>
     <artifactId>panoragate</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 
@@ -24,7 +24,6 @@
         <kaptcha.version>2.3.3</kaptcha.version>
         <pagehelper.boot.version>4.1.1</pagehelper.boot.version>
         <fastjson.version>2.0.66</fastjson.version>
-        <oshi.version>7.7.3</oshi.version>
         <commons.io.version>2.22.0</commons.io.version>
         <poi.version>6.0.0</poi.version>
         <velocity.version>2.4.1</velocity.version>
@@ -70,13 +69,6 @@
                 <groupId>org.mybatis.spring.boot</groupId>
                 <artifactId>mybatis-spring-boot-starter</artifactId>
                 <version>${mybatis-spring-boot.version}</version>
-            </dependency>
-
-            <!-- 获取系统信息 -->
-            <dependency>
-                <groupId>com.github.oshi</groupId>
-                <artifactId>oshi-core</artifactId>
-                <version>${oshi.version}</version>
             </dependency>
 
             <!-- spring-doc -->
@@ -144,21 +136,21 @@
 
             <!-- 核心模块-->
             <dependency>
-                <groupId>com.panoragate</groupId>
+                <groupId>com.panora.gate</groupId>
                 <artifactId>panoragate-framework</artifactId>
                 <version>${ruoyi.version}</version>
             </dependency>
 
             <!-- 系统模块-->
             <dependency>
-                <groupId>com.panoragate</groupId>
+                <groupId>com.panora.gate</groupId>
                 <artifactId>panoragate-system</artifactId>
                 <version>${ruoyi.version}</version>
             </dependency>
 
             <!-- 通用工具-->
             <dependency>
-                <groupId>com.panoragate</groupId>
+                <groupId>com.panora.gate</groupId>
                 <artifactId>panoragate-common</artifactId>
                 <version>${ruoyi.version}</version>
             </dependency>
@@ -183,9 +175,15 @@
                 <version>3.16.0</version>
                 <configuration>
                     <parameters>true</parameters>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
+                    <release>${java.version}</release>
                     <encoding>${project.build.sourceEncoding}</encoding>
+                    <!-- JDK 23+ requires explicit annotation processor configuration. -->
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <plugin>
